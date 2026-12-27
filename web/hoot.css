@@ -1,0 +1,120 @@
+.hoot { --dx: 0px; --dy: 0px; position: fixed; right: 18px; bottom: 10px; z-index: 5; width: 150px; display: grid; justify-items: center; pointer-events: none; color: var(--ink); }
+.hoot > *, .hoot .under > * { pointer-events: auto; }
+.hoot .owl { border: 0; background: none; padding: 0; width: 100%; border-radius: 24px; }
+.hoot svg { display: block; width: 100%; overflow: visible; }
+.hoot .under { display: flex; gap: 8px; align-items: center; min-height: 26px; font-size: 13px; }
+.hoot .pop { padding: 2px 8px; font-size: 13px; opacity: 0; }
+.hoot:hover .pop, .hoot .pop:focus-visible, .popped .pop { opacity: 1; }
+.hoot .cam-note { color: var(--soft); }
+.hoot .cam-note::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0aac23; margin-right: 5px; }
+.hoot .say { background: var(--ink); color: var(--page); border-radius: 12px; padding: 7px 12px; font-size: 14.5px; line-height: 1.3; text-align: center; max-width: 180px; margin-bottom: 4px; animation: pop 0.2s ease-out; }
+.hoot .pop-time { display: none; }
+@keyframes pop { from { transform: scale(0.7); opacity: 0; } }
+
+/* Colours stay the same in light and dark: it is the same bird. */
+.hoot .body, .hoot .lid { fill: #5468bd; }
+.hoot .dark, .hoot .wing { fill: #3f519f; }
+.hoot .hand rect { fill: #8ea2ee; stroke: #2c3a78; stroke-width: 2; }
+.hoot .white { fill: #fff; }
+.hoot .ink { fill: #141a2e; }
+.hoot .page { fill: #f6f8fd; }
+.hoot .leaf { fill: #fff2cf; stroke: #d9b877; stroke-width: 1.5; }
+.hoot .rules, .hoot .margin-rule { fill: none; stroke: #b9c9e6; stroke-width: 1.6; }
+.hoot .margin-rule { stroke: #e58a99; }
+.hoot .beak-fill { fill: #f0a02c; }
+.hoot .mouth { fill: #7c2238; }
+.hoot .cheek { fill: #ee8fa8; }
+.hoot .cover { fill: #c8475a; }
+.hoot .grin, .hoot .joy, .hoot .shut, .hoot .brow, .hoot .steam { fill: none; stroke: #141a2e; stroke-width: 5; stroke-linecap: round; }
+.hoot .steam { stroke: var(--soft); stroke-width: 3; }
+.hoot .heart { fill: #e4506a; }
+.hoot .drop { fill: #58b4f0; }
+.hoot .zzz text { font: 700 24px system-ui, sans-serif; fill: var(--soft); }
+.hoot .s0 { fill: #f2a600; } .hoot .s1 { fill: #ee7fac; } .hoot .s2 { fill: #00b894; }
+
+/* Resting pose */
+.hoot .bird { transform-origin: 100px 200px; animation: breathe 4.5s ease-in-out infinite; }
+.hoot .pupil { transform: translate(var(--dx), var(--dy)); transition: transform 0.3s ease-out; }
+.hoot .lid { transform: translateY(-62px); transition: transform 0.18s; animation: blink 5.2s infinite; }
+.hoot .wing { transition: transform 0.25s; }
+.hoot .wing.left { transform-origin: 34px 104px; } .hoot .wing.right { transform-origin: 166px 104px; }
+.hoot .brow { transition: transform 0.2s; opacity: 0; }
+.hoot .brow.left { transform-origin: 67px 55px; } .hoot .brow.right { transform-origin: 133px 55px; }
+.hoot :is(.joy, .shut, .cheek, .grin, .mouth, .prop, .hand, .heart, .zzz, .drop, .sparks) { opacity: 0; transition: opacity 0.15s; }
+@keyframes breathe { 50% { transform: scale(1.012, 0.985); } }
+@keyframes blink { 0%, 94%, 100% { transform: translateY(-62px); } 97% { transform: none; } }
+
+/* Happy faces */
+.hoot:is([data-mood="smile"], [data-mood="thumbs"], [data-mood="victory"], [data-mood="love"], [data-mood="wave"], [data-mood="bump"], [data-mood="party"]) :is(.cheek, .grin) { opacity: 1; }
+.hoot:is([data-mood="smile"], [data-mood="love"], [data-mood="party"], [data-mood="victory"]) .joy { opacity: 1; }
+.hoot:is([data-mood="smile"], [data-mood="love"], [data-mood="party"], [data-mood="victory"]) .lid { transform: none; animation: none; }
+.hoot[data-mood="thumbs"] .hand.thumbs, .hoot[data-mood="victory"] .hand.victory, .hoot[data-mood="wave"] .hand.wave, .hoot[data-mood="love"] .hand.love,
+.hoot[data-mood="point"] .hand.point, .hoot[data-mood="bump"] .hand.bump { opacity: 1; animation: raise 0.3s ease-out; }
+.hoot:is([data-mood="thumbs"], [data-mood="victory"], [data-mood="wave"], [data-mood="love"], [data-mood="point"], [data-mood="bump"]) .wing.right { transform: rotate(-138deg) scaleX(-1); }
+.hoot[data-mood="wave"] .hand.wave { animation: wave 0.5s ease-in-out infinite alternate; }
+.hoot[data-mood="bump"] .hand.bump { animation: bump 0.5s ease-out; }
+.hoot[data-mood="love"] .heart { opacity: 0; }
+.hoot[data-mood="comfort"] .heart { opacity: 1; animation: beat 0.7s infinite alternate; transform-origin: 186px 36px; }
+.hoot[data-mood="comfort"] .brow { opacity: 1; } .hoot[data-mood="comfort"] .brow.left { transform: rotate(-22deg); } .hoot[data-mood="comfort"] .brow.right { transform: rotate(22deg); }
+@keyframes raise { from { transform: translateY(30px) scale(0.4); } }
+@keyframes wave { from { transform: rotate(-16deg); } to { transform: rotate(18deg); } }
+@keyframes bump { 40% { transform: scale(1.5); } }
+@keyframes beat { to { transform: scale(1.18); } }
+.hoot[data-mood="party"] .sparks { opacity: 1; animation: beat 0.5s infinite alternate; transform-origin: 100px 100px; }
+.hoot[data-mood="party"] .bird { animation: hop 0.5s ease-in-out infinite alternate; }
+.hoot[data-mood="party"] .wing.left { transform: rotate(110deg); } .hoot[data-mood="party"] .wing.right { transform: rotate(-110deg); }
+@keyframes hop { to { transform: translateY(-14px); } }
+
+/* Other answers */
+.hoot[data-mood="wink"] .eye.right .lid { transform: none; animation: none; }
+.hoot[data-mood="wink"] .eye.right .joy { opacity: 1; }
+.hoot[data-mood="wink"] .grin { opacity: 1; }
+.hoot[data-mood="surprise"] .mouth { opacity: 1; }
+.hoot[data-mood="surprise"] .pupil { transform: scale(0.72); transform-origin: 100px 84px; }
+.hoot[data-mood="surprise"] .bird { animation: hop 0.18s 2 alternate; }
+.hoot[data-mood="yawn"] .mouth { opacity: 1; animation: yawn 1.3s ease-in-out infinite alternate; transform-origin: 100px 108px; }
+.hoot:is([data-mood="yawn"], [data-mood="sleep"]) .lid { transform: none; animation: none; }
+.hoot:is([data-mood="yawn"], [data-mood="sleep"]) .shut { opacity: 1; }
+@keyframes yawn { to { transform: scale(1.35, 1.25); } }
+.hoot[data-mood="enough"] .brow { opacity: 1; } .hoot[data-mood="enough"] .lid { transform: translateY(-40px); animation: none; }
+
+/* Studying with you: quiet on purpose */
+.hoot[data-mood="read"] .prop.book { opacity: 1; }
+.hoot[data-mood="read"] .pupil { transform: translate(0, 11px); }
+.hoot[data-mood="read"] .lid { transform: translateY(-38px); animation: none; }
+.hoot[data-mood="curious"] .bird { transform: rotate(-7deg); animation: none; transition: transform 0.3s; }
+.hoot[data-mood="curious"] .brow { opacity: 1; } .hoot[data-mood="curious"] .brow.right { transform: translateY(-9px); }
+
+/* You drifted */
+.hoot:is([data-mood="alarm"], [data-mood="phone"]) .bird { animation: shake 0.16s linear infinite alternate; }
+.hoot:is([data-mood="alarm"], [data-mood="phone"], [data-mood="worry"]) .mouth { opacity: 1; }
+.hoot:is([data-mood="alarm"], [data-mood="phone"], [data-mood="enough"]) .brow { opacity: 1; }
+.hoot:is([data-mood="alarm"], [data-mood="phone"], [data-mood="enough"]) .brow.left { transform: translateY(6px) rotate(18deg); }
+.hoot:is([data-mood="alarm"], [data-mood="phone"], [data-mood="enough"]) .brow.right { transform: translateY(6px) rotate(-18deg); }
+.hoot[data-mood="alarm"] .wing.left { transform: rotate(125deg); } .hoot[data-mood="alarm"] .wing.right { transform: rotate(-125deg); }
+@keyframes shake { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.hoot[data-mood="search"] .pupil { animation: scan 1.6s ease-in-out infinite alternate; }
+@keyframes scan { from { transform: translateX(-13px); } to { transform: translateX(13px); } }
+.hoot[data-mood="worry"] .drop { opacity: 1; }
+.hoot[data-mood="worry"] .brow { opacity: 1; } .hoot[data-mood="worry"] .brow.left { transform: rotate(-22deg); } .hoot[data-mood="worry"] .brow.right { transform: rotate(22deg); }
+
+/* Breaks and sleep */
+.hoot:is([data-mood="wait"], [data-mood="rest"]) .prop.cup { opacity: 1; }
+.hoot[data-mood="rest"] .lid { transform: translateY(-32px); animation: none; }
+.hoot[data-mood="sleep"] .zzz { opacity: 1; animation: drift 3s ease-in-out infinite; }
+@keyframes drift { 50% { transform: translate(3px, -6px); } }
+
+body.alarm .hoot { width: 230px; }
+body.alarm .hoot .say { background: #fff; color: #7d1510; font-weight: 650; font-size: 17px; }
+#page-report:not([hidden]) ~ .hoot, #page-setup:not([hidden]) ~ .hoot { width: 104px; }
+
+/* In its own little window */
+body.popped { display: grid; place-items: center; min-height: 100vh; overflow: hidden; }
+.popped .hoot { position: static; width: min(78vw, 62vh); }
+.popped .hoot .pop-time { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+body.popped.alarm .hoot { width: min(78vw, 62vh); color: #fff; }
+
+@media (max-width: 1240px) { .hoot { width: 112px; right: 8px; } }
+@media (max-width: 760px) { .hoot { width: 88px; } .hoot .say { font-size: 13px; max-width: 130px; } }
+@media (prefers-reduced-motion: reduce) { .hoot * { animation: none !important; } }
+@media print { .hoot { display: none; } }

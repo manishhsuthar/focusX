@@ -3,12 +3,14 @@ import { Camera } from './camera.js';
 import { createAttention, middle, fit, CALIBRATION_VERSION, DEFAULT_CALIBRATION } from './attention.js';
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
+import { Hoot } from './hoot.js';
+import { Reactions } from './reactions.js';
 import { dayKey, daysUntil, totals } from './stats.js';
 import { renderReport } from './report.js';
 import { renderSetup } from './setup.js';
 
 const DEFAULTS = {
-  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true,
+  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, buddy: 'on',
 };
 export const CAUSES = {
   pen: 'Playing with pen', thoughts: 'My own thoughts', people: 'People or noise', tired: 'Tired', hard: 'Topic was hard or boring',
@@ -112,7 +114,12 @@ async function keepScreenOn(on) {
 
 /* ---------- camera ---------- */
 
-const camera = new Camera({ onTick, onStatus: (state, message) => {
+const hoot = new Hoot({ onPoke: pokeHoot });
+const reactions = new Reactions();
+let awakeSince = 0;
+
+const camera = new Camera({ onTick, hands: () => store.doc.settings.buddy !== 'off', onStatus: (state, message) => {
+  hoot.watching(state === 'on');
   if (state === 'failed' && block) banner(`${message} The clock is paused. End the block, or fix the camera and press Resume.`);
 } });
 
@@ -123,8 +130,57 @@ const newReader = (extra) => createAttention({
 /** Runs about four times a second, driven by the worker so it never slows down in the background. */
 function onTick(now, sample) {
   if (calibration) calibrationTick(now, sample);
-  if (block) blockTick(now, sample);
-  else if (rest) breakTick(now);
+  if (block) return blockTick(now, sample);
+  if (rest) breakTick(now);
+  if (!calibration && camera.state === 'on') playTick(now, sample);
+}
+
+/* ---------- Hoot ---------- */
+
+const PLAY_LIMIT = 3 * 60_000;   // outside a block Hoot goes back to sleep by himself, so the camera is never left on
+const quietMood = () => (rest ? 'rest' : camera.state === 'on' ? 'calm' : 'sleep');
+
+const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; };
+
+/** Outside a block, a click wakes Hoot (camera on) or lets him sleep (camera off). */
+async function pokeHoot() {
+  if (block || camera.state === 'starting') return;
+  if (camera.state === 'on') {
+    camera.stop();
+    return hoot.set(quietMood());
+  }
+  hoot.say('Opening my eyes…');
+  try {
+    await camera.start();
+    awakeSince = Date.now();
+    hoot.set(quietMood());
+    hoot.react('wave');
+  } catch (err) { hoot.say(err.message); }
+}
+
+function answer(sample, studying, front) {
+  if (!sample || sample.stopped) return;
+  if (sample.box) hoot.look((sample.box[0] + sample.box[2]) / 2, (sample.box[1] + sample.box[3]) / 2);
+  const name = reactions.read({ ...sample, front }, studying);
+  if (name) hoot.react(name, { quiet: studying });
+}
+
+function playTick(now, sample) {
+  answer(sample, false, Math.abs(sample?.yaw ?? 90) < 20);
+  if (now - awakeSince > PLAY_LIMIT) {
+    camera.stop();
+    hoot.set(quietMood());
+  }
+}
+
+function hootTick(state, sample) {
+  const away = isDistraction(state);
+  hoot.set(pausedFor ? 'wait'
+    : away && block.mode === 'distracted' ? { phone: 'phone', gone: 'search', sleepy: 'worry' }[state] ?? 'alarm'
+      : away ? 'curious' : state === 'book' ? 'read' : 'calm');
+  hoot.clock(countdown(block.plannedSec - block.focusedSec), alarm.on);
+  if (store.doc.settings.buddy === 'on' && FOCUS.has(state) && block.mode === 'focus' && !pausedFor) answer(sample, true, state === 'screen');
+  else if (sample?.box) hoot.look((sample.box[0] + sample.box[2]) / 2, (sample.box[1] + sample.box[3]) / 2);
 }
 
 /* ---------- what the camera sees ---------- */
@@ -207,7 +263,8 @@ function show(stage) {
   document.body.classList.toggle('focusing', stage === 'focus');
   $('diary').hidden = stage === 'focus';
   if (stage === 'plan') { renderPlan(); $('plan-time').textContent = clockTime(Date.now()); }
-  if (stage !== 'focus') { document.title = 'focusX'; renderDiary(); }
+  if (stage !== 'focus') { document.title = 'focusX'; renderDiary(); hoot.clock('', false); }
+  if (stage === 'plan' || stage === 'break') hoot.set(quietMood());
 }
 
 function renderDiary() {
@@ -249,6 +306,7 @@ async function start(withCamera) {
     }
   }
   banner('');
+  if (!withCamera && camera.state === 'on') camera.stop();
   block = new Block({ plannedSec: ui.minutes * 60, graceSec: store.doc.settings.graceSec, startedAt: Date.now() });
   meta = { id: crypto.randomUUID(), subjectId: ui.subjectId, topic: $('topic').value.trim(), withCamera, youtubeSec: 0 };
   read = newReader();
@@ -306,6 +364,7 @@ function blockTick(now, sample) {
   }
   alarm.update(now, block.mode === 'distracted' && isDistraction(state));
   document.body.classList.toggle('alarm', alarm.on);
+  hootTick(state, sample);
 
   const second = Math.floor(now / 1000);
   if (second === lastSecond && state === lastState && !events.length) return;
@@ -376,6 +435,7 @@ function finish() {
   store.doc.blocks.push(done);
   save();
   chime([520, 660, 780], 0.2);
+  hoot.set('party');
   notify('Block done', `${duration(done.focusedSec)} of real focus. Time for a break.`);
 
   ui.minutes = null;
@@ -578,7 +638,7 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, refresh: () => openPage('setup') });
   if (page === 'study' && ui.stage === 'plan') show('plan');
 }
 
@@ -640,6 +700,7 @@ function wire() {
 
 try {
   await loadLog();
+  showHoot();
   wire();
   show('plan');
 } catch (err) {

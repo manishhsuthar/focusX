@@ -31,6 +31,26 @@ poster, a photo or another person, move your seat or the laptop so that they are
 | P | Park a thought: write it down now, see it again in the break |
 | H | Hide the numbers if watching the clock distracts you |
 
+## Hoot
+
+Hoot the owl sits in the corner and watches you while the camera is on. His eyes follow you.
+
+| You | Hoot |
+|---|---|
+| Smile, wink, yawn, look surprised | does it back |
+| Thumbs up, victory, open hand, love sign | does it back |
+| Thumbs down | cheers you up |
+| Fist, pointing up (only outside a block) | fist bump, points |
+| Read your book | reads his own |
+| Look away | shouts with the alarm |
+
+During a block he answers briefly and without sound. If you play with him too much, he tells you to study and
+ignores you for 3 minutes. Outside a block he sleeps with the camera off; click him to wake him up. He goes back
+to sleep after 3 minutes, or when you click him again.
+
+**Pop out** puts him and the clock in a small window, so you can see him over a PDF or another tab. If that window
+hides behind others, right-click its title bar and choose Always on Top. You can make him calm or hide him in settings.
+
 ## YouTube guard (optional)
 
 The camera cannot tell a lecture from a random video: both look like "eyes on laptop".
@@ -71,4 +91,4 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
   The alarm needs 4 seconds of looking away, so single wrong looks do not set it off.
 - `web/vision-worker.js` runs MediaPipe in a worker so tracking keeps its speed in a background tab.
 - `web/vendor/` holds MediaPipe tasks-vision 1.5.0 (Apache 2.0) and Google's face landmarker, pose
-  landmarker and EfficientDet-Lite0 models, so the app works offline.
+  landmarker, gesture recognizer and EfficientDet-Lite0 models, so the app works offline.

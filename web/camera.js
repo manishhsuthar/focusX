@@ -1,6 +1,7 @@
 // Camera and worker plumbing for the main page.
 export class Camera {
-  constructor({ onTick, onStatus }) {
+  constructor({ onTick, onStatus, hands }) {
+    this.hands = hands;            // () => whether to look for hand signs
     this.onTick = onTick;
     this.onStatus = onStatus;
     this.restarts = 0;
@@ -69,8 +70,8 @@ export class Camera {
       // A clone, so the preview and the tracker do not depend on each other.
       this.feed = track.clone();
       const { readable } = new MediaStreamTrackProcessor({ track: this.feed, maxBufferSize: 1 });
-      this.worker.postMessage({ type: 'start', readable, checkFrozen }, [readable]);
-    } else this.worker.postMessage({ type: 'start', checkFrozen });
+      this.worker.postMessage({ type: 'start', readable, checkFrozen, hands: this.hands() }, [readable]);
+    } else this.worker.postMessage({ type: 'start', checkFrozen, hands: this.hands() });
     return promise;
   }
 

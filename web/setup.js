@@ -1,7 +1,7 @@
 // Subjects and settings page.
 import { h } from './dom.js';
 
-export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, refresh }) {
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, refresh }) {
   const s = doc.settings;
   const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
   const number = (key, min, max) => h('input', {
@@ -40,6 +40,8 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
       setting('Alarm when you look away', 'Repeats until you look back. Loud gets louder the longer you are away.',
         h('select', { onchange: change(s, 'alarm') }, Object.entries({ loud: 'Loud', soft: 'Soft', off: 'Off' }).map(([v, name]) => h('option', { value: v, selected: s.alarm === v }, name)))),
       h('div', { class: 'setting' }, h('span', {}, 'Hear the alarm', h('small', {}, 'Set your laptop volume so you cannot ignore it.')), h('button', { onclick: testAlarm }, 'Test alarm')),
+      setting('Hoot the owl', 'Calm: only watches you while you study, and plays in breaks.',
+        h('select', { onchange: (e) => { s.buddy = e.target.value; save(); showHoot(); } }, Object.entries({ on: 'Reacts to me', calm: 'Calm', off: 'Hidden' }).map(([v, name]) => h('option', { value: v, selected: s.buddy === v }, name)))),
       setting('Short break (minutes)', null, number('breakMin', 2, 30)),
       setting('Long break (minutes)', null, number('longBreakMin', 5, 60)),
       setting('Long break after how many blocks', null, number('longEvery', 2, 10))),

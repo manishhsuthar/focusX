@@ -1,6 +1,6 @@
 // Looks at camera frames a few times a second and reports what it sees.
 // It runs in a worker so it keeps going at full speed while you are in another tab.
-import { FaceLandmarker, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
+import { FaceLandmarker, GestureRecognizer, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import ModuleFactory from './vendor/mediapipe/vision_wasm_module_internal.js';
 import { biggest, gazeFrom, headFromBody } from './attention.js';
 
@@ -17,6 +17,8 @@ const model = (name) => new URL(`./vendor/models/${name}`, import.meta.url).href
 let faces = null;
 let objects = null;
 let bodies = null;
+let hands = null;
+let watchHands = false;
 let frame = null;              // newest frame not yet looked at
 let frameAt = 0;
 let watching = false;
@@ -66,6 +68,14 @@ function isFrozen(image) {
   return sameCount >= FROZEN_LOOKS;
 }
 
+async function loadHands() {
+  hands ??= await create(GestureRecognizer, {
+    baseOptions: { modelAssetPath: model('gesture_recognizer.task'), delegate: 'CPU' },
+    runningMode: 'IMAGE',
+    numHands: 1,
+  });
+}
+
 function take(next) {
   frame?.close();
   frame = next;
@@ -102,7 +112,15 @@ function look(image) {
     const shapes = Object.fromEntries((f.faceBlendshapes[me]?.categories ?? []).map((c) => [c.categoryName, c.score]));
     Object.assign(out, list[me], gazeFrom(f.facialTransformationMatrixes[me].data, shapes), {
       eyesShut: Math.min(shapes.eyeBlinkLeft ?? 0, shapes.eyeBlinkRight ?? 0) > 0.55,
+      smile: ((shapes.mouthSmileLeft ?? 0) + (shapes.mouthSmileRight ?? 0)) / 2,
+      jaw: shapes.jawOpen ?? 0,
+      brow: shapes.browInnerUp ?? 0,
+      wink: Math.abs((shapes.eyeBlinkLeft ?? 0) - (shapes.eyeBlinkRight ?? 0)),
     });
+  }
+  if (watchHands && count % 2 === 0) {
+    const sign = hands.recognize(image).gestures[0]?.[0];
+    out.sign = sign?.score >= 0.6 ? sign.categoryName : null;
   }
   if (count++ % OBJECTS_EVERY === 0) {
     const seen = objects.detectForVideo(image, stamp).detections.map((d) => d.categories[0]);
@@ -146,6 +164,8 @@ onmessage = async ({ data }) => {
     sameCount = 0;
     try {
       await load();
+      if (data.hands) await loadHands();
+      watchHands = data.hands;
       if (id !== run) return;
       frameAt = performance.now();
       watching = true;
