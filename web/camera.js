@@ -1,0 +1,88 @@
+// Camera and worker plumbing for the main page.
+export class Camera {
+  constructor({ onTick, onStatus }) {
+    this.onTick = onTick;
+    this.onStatus = onStatus;
+    this.state = 'off';            // off | starting | on | failed
+    this.video = document.createElement('video');
+    Object.assign(this.video, { muted: true, playsInline: true });
+    this.worker = new Worker(new URL('./vision-worker.js', import.meta.url), { type: 'module' });
+    this.worker.onmessage = (e) => this.#message(e.data);
+    this.worker.onerror = (e) => this.#fail(e.message || 'The tracker could not start.');
+  }
+
+  #set(state, message = '') {
+    this.state = state;
+    this.onStatus(state, message);
+  }
+
+  #fail(message) {
+    this.#release();
+    this.#set('failed', message);
+    this.waiting?.reject(new Error(message));
+    this.waiting = null;
+  }
+
+  async #message(m) {
+    if (m.type === 'tick') this.onTick(m.now, this.state === 'on' ? m.sample : null);
+    else if (m.type === 'ready') {
+      if (this.state !== 'starting') return;
+      this.#set('on');
+      this.waiting?.resolve();
+      this.waiting = null;
+    } else if (m.type === 'failed') this.#fail(m.message);
+    else if (m.type === 'error') console.warn('tracker:', m.message);
+    else if (m.type === 'want-frame' && !this.streaming && this.video.readyState >= 2) {
+      const bitmap = await createImageBitmap(this.video);
+      this.worker.postMessage({ type: 'frame', bitmap }, [bitmap]);
+    }
+  }
+
+  async start() {
+    if (this.state === 'on') return;
+    if (this.waiting) return this.waiting.promise;
+    this.waiting = Promise.withResolvers();
+    const { promise } = this.waiting;
+    this.#set('starting');
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } },
+      });
+    } catch (err) {
+      this.#fail({
+        NotAllowedError: 'The browser blocked the camera. Click the camera icon in the address bar and allow it.',
+        NotFoundError: 'No camera was found.',
+        NotReadableError: 'Another app is using the camera. Close it and try again.',
+      }[err.name] ?? `The camera did not start (${err.name}).`);
+      return promise;
+    }
+    const [track] = this.stream.getVideoTracks();
+    track.onended = () => this.#fail('The camera was disconnected.');
+    this.video.srcObject = this.stream;
+    this.video.play().catch(() => {});
+    this.streaming = 'MediaStreamTrackProcessor' in window;
+    if (this.streaming) {
+      // A clone, so the preview and the tracker do not depend on each other.
+      this.feed = track.clone();
+      const { readable } = new MediaStreamTrackProcessor({ track: this.feed, maxBufferSize: 1 });
+      this.worker.postMessage({ type: 'start', readable }, [readable]);
+    } else this.worker.postMessage({ type: 'start' });
+    return promise;
+  }
+
+  #release() {
+    this.worker.postMessage({ type: 'stop' });
+    this.feed?.stop();
+    this.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+    this.stream = this.feed = null;
+    this.video.srcObject = null;
+  }
+
+  learn(on) { this.worker.postMessage({ type: 'learn', on }); }
+
+  stop() {
+    this.#release();
+    this.#set('off');
+  }
+}
