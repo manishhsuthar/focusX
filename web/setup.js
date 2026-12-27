@@ -1,0 +1,47 @@
+// Subjects and settings page.
+import { h } from './dom.js';
+
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, refresh }) {
+  const s = doc.settings;
+  const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
+  const number = (key, min, max) => h('input', {
+    type: 'number', min, max, value: s[key], 'aria-label': key,
+    onchange: (e) => { s[key] = Math.max(min, Math.min(max, Math.round(+e.target.value) || min)); e.target.value = s[key]; save(); },
+  });
+  const setting = (title, note, control) => h('label', { class: 'setting' }, h('span', {}, title, note && h('small', {}, note)), control);
+
+  const rows = doc.subjects.filter((x) => !x.archived).map((x) => h('tr', {},
+    h('td', {}, h('input', { value: x.name, maxLength: 40, 'aria-label': 'Subject name', onchange: (e) => { x.name = e.target.value.trim() || x.name; e.target.value = x.name; save(); } })),
+    h('td', {}, h('input', { type: 'date', value: x.exam ?? '', 'aria-label': `Exam date for ${x.name}`, onchange: change(x, 'exam', (v) => v || null) })),
+    h('td', {}, h('input', { type: 'number', min: 0, max: 900, step: 15, value: x.goalMin, style: 'width:92px', 'aria-label': `Daily goal in minutes for ${x.name}`, onchange: change(x, 'goalMin', (v) => Math.max(0, +v || 0)) })),
+    h('td', {}, h('button', { class: 'quiet', onclick: () => { x.archived = true; save(); refresh(); } }, 'Remove'))));
+
+  const form = h('form', { class: 'inline', onsubmit: (e) => {
+    e.preventDefault();
+    const { name, exam } = e.target.elements;
+    if (name.value.trim()) { addSubject(name.value, exam.value); refresh(); }
+  } }, h('label', {}, 'Subject', h('input', { name: 'name', required: true, maxLength: 40, autocomplete: 'off' })),
+  h('label', {}, 'Exam date', h('input', { name: 'exam', type: 'date' })), h('button', { class: 'main' }, 'Add subject'));
+
+  page.replaceChildren(
+    h('section', { class: 'group' }, h('h1', {}, 'Subjects'),
+      rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Exam date', 'Daily goal (min)', ''].map((t) => h('th', {}, t)))), h('tbody', {}, rows))) : null,
+      form, h('p', { class: 'hint' }, 'Removing a subject keeps its past study time in the report.')),
+    h('section', {}, h('h1', { style: 'margin-bottom:16px' }, 'Settings'),
+      h('div', { class: 'setting' }, h('span', {}, 'Camera set-up', h('small', {}, doc.calibration
+        ? `Last done ${new Date(doc.calibration.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Redo it when you move your laptop, book or chair.`
+        : 'Teaches focusX where your screen and your book are.')),
+      h('button', { onclick: async () => { if (await calibrate()) refresh(); } }, doc.calibration ? 'Set up again' : 'Set up camera')),
+      setting('How strict', 'Relaxed allows bigger head movements before it counts as looking away.',
+        h('select', { onchange: change(s, 'level') }, ['relaxed', 'normal', 'strict'].map((v) => h('option', { value: v, selected: s.level === v }, v[0].toUpperCase() + v.slice(1))))),
+      setting('Glance time (seconds)', 'Looking up for less than this is normal. After this the alarm starts.', number('graceSec', 2, 20)),
+      setting('Watch for a phone', 'Stops the clock when a phone shows up in the camera. Turn it off if it mistakes something else for a phone.',
+        h('input', { type: 'checkbox', checked: s.watchPhone, onchange: change(s, 'watchPhone') })),
+      setting('Alarm when you look away', 'Repeats until you look back. Loud gets louder the longer you are away.',
+        h('select', { onchange: change(s, 'alarm') }, Object.entries({ loud: 'Loud', soft: 'Soft', off: 'Off' }).map(([v, name]) => h('option', { value: v, selected: s.alarm === v }, name)))),
+      h('div', { class: 'setting' }, h('span', {}, 'Hear the alarm', h('small', {}, 'Set your laptop volume so you cannot ignore it.')), h('button', { onclick: testAlarm }, 'Test alarm')),
+      setting('Short break (minutes)', null, number('breakMin', 2, 30)),
+      setting('Long break (minutes)', null, number('longBreakMin', 5, 60)),
+      setting('Long break after how many blocks', null, number('longEvery', 2, 10))),
+  );
+}
