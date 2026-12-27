@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "focusX YouTube guard",
+  "version": "1.0",
+  "description": "During a focusX block, asks if a YouTube video is for your subject and hides Shorts and suggestions.",
+  "minimum_chrome_version": "116",
+  "host_permissions": ["http://127.0.0.1:4747/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["guard.js"],
+      "css": ["guard.css"],
+      "run_at": "document_start"
+    }
+  ]
+}
