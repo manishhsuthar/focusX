@@ -15,7 +15,8 @@ Stop it with Ctrl+C.
 
 1. Add a subject and its exam date.
 2. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
-   Then you test it. You can save only after the screen, the book and the alarm have all worked.
+   Then you test it, one thing at a time. If it does not know your book there, it learns it again from what it sees.
+   You can save only after the screen, the book and the alarm have all worked.
 3. Study. When the block is done, write what you remember, then take the break.
 
 Do the camera set-up again (Subjects and settings) when you move your laptop, book or chair.
@@ -66,8 +67,8 @@ It works with the default port, 4747.
 ## What it can and cannot see
 
 - It notices: looking away with your head or only your eyes, closed eyes, leaving the desk, a phone in view.
-- Closed eyes over a book are harder to see, because reading lowers the eyelids too. There it waits longer, and it
-  may miss them.
+- Eyes that read a book look just as shut to a camera as eyes that sleep. So closed eyes count only while your head is
+  up at the laptop. If you fall asleep over your book, it does not notice.
 - It cannot notice: thinking about something else while looking at the page, or playing with a pen
   while looking at the book. That is why each block ends with "What pulled you away?" and
   "What do you remember?".
