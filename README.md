@@ -15,10 +15,13 @@ Stop it with Ctrl+C.
 
 1. Add a subject and its exam date.
 2. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
-   Then you test the alarm (about 40 seconds in total).
+   Then you test it. You can save only after the screen, the book and the alarm have all worked.
 3. Study. When the block is done, write what you remember, then take the break.
 
 Do the camera set-up again (Subjects and settings) when you move your laptop, book or chair.
+
+If it gets you wrong, press **Show camera** during a block. The box must be on your own face. If it is on a
+poster, a photo or another person, move your seat or the laptop so that they are out of the picture.
 
 ## Keys during a block
 
@@ -46,7 +49,7 @@ It works with the default port, 4747.
 - It cannot notice: thinking about something else while looking at the page, or playing with a pen
   while looking at the book. That is why each block ends with "What pulled you away?" and
   "What do you remember?".
-- With your head low over a book it may lose your face. It then checks if your head points down at
+- With your head very low over a book it may lose your face. It then checks if your head points down at
   the book, and asks to see your face again after 8 minutes.
 - Looking down at something next to the book, or in your lap, looks the same as reading.
 
@@ -63,6 +66,9 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
 
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
+- The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
+  session, tested on the other): about 1% of look-aways missed, 3 to 8% of single looks at work misjudged.
+  The alarm needs 4 seconds of looking away, so single wrong looks do not set it off.
 - `web/vision-worker.js` runs MediaPipe in a worker so tracking keeps its speed in a background tab.
 - `web/vendor/` holds MediaPipe tasks-vision 1.5.0 (Apache 2.0) and Google's face landmarker, pose
   landmarker and EfficientDet-Lite0 models, so the app works offline.
