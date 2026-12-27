@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAttention, gazeFrom, headFromBody, fit, locate, average } from '../web/attention.js';
+import { createAttention, gazeFrom, headFromBody, fit, locate, middle, biggest } from '../web/attention.js';
 
 const calibration = {
   screen: { yaw: 0, pitch: -5 }, book: { yaw: 15, pitch: -40 }, reach: 1,
@@ -58,7 +58,23 @@ test('set-up: face hidden at the book takes the direction from the body', () => 
   const { calibration: c } = fit({ screen, book: { face: null, body: { yaw: 5, pitch: -50 } } });
   assert.deepEqual(c.book, { yaw: 6, pitch: -45 });
   assert.equal(fit({ screen, book: { face: null, body: null } }).problem, 'book');
+  assert.equal(fit({ screen, book: { face: null, body: { yaw: 1, pitch: -12 } } }).problem, 'book', 'the body barely moved');
   assert.equal(fit({ screen: { face: null, body: null } }).problem, 'screen');
+});
+
+test('set-up: a book beside the screen shares its zone', () => {
+  const screen = { face: { yaw: 2, pitch: -10 }, body: null };
+  assert.equal(fit({ screen, book: { face: { yaw: 4, pitch: -12 }, body: null } }).oneZone, true);
+  assert.equal(fit({ screen, book: { face: { yaw: 4, pitch: -30 }, body: null } }).oneZone, false);
+});
+
+test('follows you, not a poster or someone behind you', () => {
+  assert.equal(biggest([{ size: 0.2 }, { size: 0.5 }, { size: 0.1 }]), 1);
+  assert.equal(biggest([]), -1);
+  const read = reader({ calibration: { ...calibration, mine: { x: 0.66, y: 0.5, size: 0.4 } } });
+  assert.equal(read(face(0, 0, -5, { x: 0.7, y: 0.55, size: 0.38 })), 'screen');
+  assert.equal(read(face(1, 0, -5, { x: 0.7, y: 0.55, size: 0.15 })), 'away', 'too small to be you');
+  assert.equal(read(face(2, 0, -5, { x: 0.1, y: 0.05, size: 0.3 })), 'away', 'too far from your seat');
 });
 
 test('set-up: the zone shrinks to fit how little you turn', () => {
@@ -119,5 +135,5 @@ test('directions: right is positive yaw, down is negative pitch', () => {
 });
 
 test('set-up ignores one stray glance', () => {
-  assert.deepEqual(average([{ yaw: 1, pitch: -5 }, { yaw: 2, pitch: -6 }, { yaw: 80, pitch: 40 }, { yaw: 0, pitch: -7 }, { yaw: 1, pitch: -5 }]), { yaw: 1, pitch: -5 });
+  assert.deepEqual(middle([{ yaw: 1, pitch: -5 }, { yaw: 2, pitch: -6 }, { yaw: 80, pitch: 40 }, { yaw: 0, pitch: -7 }, { yaw: 1, pitch: -5 }]), { yaw: 1, pitch: -5 });
 });

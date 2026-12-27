@@ -3,6 +3,7 @@ export class Camera {
   constructor({ onTick, onStatus }) {
     this.onTick = onTick;
     this.onStatus = onStatus;
+    this.restarts = 0;
     this.state = 'off';            // off | starting | on | failed
     this.video = document.createElement('video');
     Object.assign(this.video, { muted: true, playsInline: true });
@@ -32,6 +33,7 @@ export class Camera {
       this.waiting = null;
     } else if (m.type === 'failed') this.#fail(m.message);
     else if (m.type === 'error') console.warn('tracker:', m.message);
+    else if (m.type === 'frozen') this.#restart();
     else if (m.type === 'want-frame' && !this.streaming && this.video.readyState >= 2) {
       const bitmap = await createImageBitmap(this.video);
       this.worker.postMessage({ type: 'frame', bitmap }, [bitmap]);
@@ -57,18 +59,30 @@ export class Camera {
       }[err.name] ?? `The camera did not start (${err.name}).`);
       return promise;
     }
+    const checkFrozen = this.restarts < 3;   // if restarting does not help, the scene really is that still
     const [track] = this.stream.getVideoTracks();
     track.onended = () => this.#fail('The camera was disconnected.');
     this.video.srcObject = this.stream;
     this.video.play().catch(() => {});
-    this.streaming = 'MediaStreamTrackProcessor' in window;
+    this.streaming = 'MediaStreamTrackProcessor' in window && !this.streamFroze;
     if (this.streaming) {
       // A clone, so the preview and the tracker do not depend on each other.
       this.feed = track.clone();
       const { readable } = new MediaStreamTrackProcessor({ track: this.feed, maxBufferSize: 1 });
-      this.worker.postMessage({ type: 'start', readable }, [readable]);
-    } else this.worker.postMessage({ type: 'start' });
+      this.worker.postMessage({ type: 'start', readable, checkFrozen }, [readable]);
+    } else this.worker.postMessage({ type: 'start', checkFrozen });
     return promise;
+  }
+
+  /** The picture got stuck. Open the camera again and read it the other way this time. */
+  #restart() {
+    if (this.state !== 'on') return;
+    console.warn('camera picture froze, restarting');
+    this.restarts += 1;
+    this.streamFroze = !this.streamFroze;
+    this.#release();
+    this.state = 'off';
+    this.start().catch(() => {});
   }
 
   #release() {
@@ -79,9 +93,8 @@ export class Camera {
     this.video.srcObject = null;
   }
 
-  learn(on) { this.worker.postMessage({ type: 'learn', on }); }
-
   stop() {
+    this.restarts = 0;
     this.#release();
     this.#set('off');
   }

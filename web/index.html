@@ -55,8 +55,10 @@
         <div class="row">
           <button id="washroom">Washroom <kbd>W</kbd></button>
           <button id="park">Park a thought <kbd>P</kbd></button>
+          <button class="quiet" id="show-camera" aria-expanded="false">Show camera</button>
           <button class="quiet" id="end">End block</button>
         </div>
+        <div id="focus-host"></div>
       </div>
     </section>
 
@@ -105,10 +107,11 @@
   <main id="page-setup" class="wide narrow" hidden></main>
 
   <dialog id="calibrate" aria-labelledby="cal-title">
-    <div class="cal-view"><div id="cal-video"></div><p id="cal-live" class="cal-live"></p></div>
+    <div id="cal-host"></div>
     <div class="cal-text">
       <h2 id="cal-title"></h2>
       <p id="cal-text"></p>
+      <ul id="cal-list" class="ticks" hidden></ul>
       <div class="row">
         <button class="main" id="cal-go"></button>
         <button class="quiet" id="cal-skip" hidden>I only use the laptop</button>

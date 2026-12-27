@@ -2,11 +2,12 @@
 // It runs in a worker so it keeps going at full speed while you are in another tab.
 import { FaceLandmarker, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import ModuleFactory from './vendor/mediapipe/vision_wasm_module_internal.js';
-import { gazeFrom, headFromBody } from './attention.js';
+import { biggest, gazeFrom, headFromBody } from './attention.js';
 
 const TICK_MS = 250;
 const OBJECTS_EVERY = 10;      // look for a person or a phone every 10th tick
 const STALE_MS = 4000;         // no new frame for this long: the camera stopped
+const FROZEN_LOOKS = 20;       // a real camera always has a little noise, so this many identical pictures means it is stuck
 const files = {
   wasmLoaderPath: new URL('./vendor/mediapipe/vision_wasm_module_internal.js', import.meta.url).href,
   wasmBinaryPath: new URL('./vendor/mediapipe/vision_wasm_module_internal.wasm', import.meta.url).href,
@@ -16,7 +17,6 @@ const model = (name) => new URL(`./vendor/models/${name}`, import.meta.url).href
 let faces = null;
 let objects = null;
 let bodies = null;
-let learning = false;          // set-up wants the body model on every look, not only when the face is lost
 let frame = null;              // newest frame not yet looked at
 let frameAt = 0;
 let watching = false;
@@ -32,11 +32,10 @@ async function create(Task, options) {
 async function load() {
   faces ??= await create(FaceLandmarker, {
     baseOptions: { modelAssetPath: model('face_landmarker.task'), delegate: 'CPU' },
-    runningMode: 'VIDEO',
-    numFaces: 1,
+    runningMode: 'IMAGE',       // each picture on its own; VIDEO mode sticks to whatever it followed before
+    numFaces: 4,                // yours, and anything behind you that looks like a face
     minFaceDetectionConfidence: 0.4,
     minFacePresenceConfidence: 0.4,
-    minTrackingConfidence: 0.4,
     outputFaceBlendshapes: true,
     outputFacialTransformationMatrixes: true,
   });
@@ -49,16 +48,22 @@ async function load() {
   });
   bodies ??= await create(PoseLandmarker, {
     baseOptions: { modelAssetPath: model('pose_landmarker_lite.task'), delegate: 'CPU' },
-    runningMode: 'IMAGE',       // in VIDEO mode it keeps guessing from the last picture after a fast turn
+    runningMode: 'IMAGE',
     numPoses: 1,
   });
 }
 
-function bodyIn(image) {
-  const found = bodies.detect(image);
-  const points = found.landmarks[0];
-  if (!points || points[0].visibility < 0.5) return null;
-  return headFromBody(found.worldLandmarks[0]);
+const thumb = new OffscreenCanvas(64, 48).getContext('2d', { willReadFrequently: true });
+let lastThumb = null;
+let sameCount = 0;
+let checkFrozen = true;
+
+function isFrozen(image) {
+  thumb.drawImage(image, 0, 0, 64, 48);
+  const { data } = thumb.getImageData(0, 0, 64, 48);
+  sameCount = lastThumb && data.every((v, i) => v === lastThumb[i]) ? sameCount + 1 : 0;
+  lastThumb = data;
+  return sameCount >= FROZEN_LOOKS;
 }
 
 function take(next) {
@@ -82,16 +87,23 @@ async function readFrames(readable, id) {
 
 function look(image) {
   stamp = Math.max(stamp + 1, Math.round(performance.now()));   // must always increase
-  const out = { face: false, body: null, objects: null };
-  const f = faces.detectForVideo(image, stamp);
-  if (f.facialTransformationMatrixes.length) {
-    const shapes = Object.fromEntries((f.faceBlendshapes[0]?.categories ?? []).map((c) => [c.categoryName, c.score]));
-    Object.assign(out, gazeFrom(f.facialTransformationMatrixes[0].data, shapes), {
-      face: true,
+  const aspect = image.displayWidth ? image.displayWidth / image.displayHeight : image.width / image.height;
+  const f = faces.detect(image);
+  const p = bodies.detect(image);
+  const list = f.faceLandmarks.map((points) => {
+    let [x0, x1, y0, y1] = [1, 0, 1, 0];
+    for (const { x, y } of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { x: ((x0 + x1) / 2) * aspect, y: (y0 + y1) / 2, size: y1 - y0, box: [x0, y0, x1, y1] };
+  });
+  const me = biggest(list);
+  const out = { face: me >= 0, body: null, objects: null, faces: list.length };
+  if (p.landmarks[0]?.[0].visibility >= 0.5) out.body = headFromBody(p.worldLandmarks[0]);
+  if (out.face) {
+    const shapes = Object.fromEntries((f.faceBlendshapes[me]?.categories ?? []).map((c) => [c.categoryName, c.score]));
+    Object.assign(out, list[me], gazeFrom(f.facialTransformationMatrixes[me].data, shapes), {
       eyesShut: Math.min(shapes.eyeBlinkLeft ?? 0, shapes.eyeBlinkRight ?? 0) > 0.55,
     });
   }
-  if (!out.face || learning) out.body = bodyIn(image);
   if (count++ % OBJECTS_EVERY === 0) {
     const seen = objects.detectForVideo(image, stamp).detections.map((d) => d.categories[0]);
     out.objects = {
@@ -113,6 +125,11 @@ setInterval(() => {
   const image = frame;
   frame = null;
   try {
+    if (checkFrozen && isFrozen(image)) {
+      sameCount = 0;
+      postMessage({ type: 'frozen' });
+      return postMessage({ type: 'tick', now, sample: { stopped: true } });
+    }
     const sample = look(image);
     postMessage({ type: 'tick', now, sample: { t: now / 1000, ...sample } });
   } catch (err) {
@@ -125,6 +142,8 @@ setInterval(() => {
 onmessage = async ({ data }) => {
   if (data.type === 'start') {
     const id = ++run;
+    checkFrozen = data.checkFrozen;
+    sameCount = 0;
     try {
       await load();
       if (id !== run) return;
@@ -137,8 +156,6 @@ onmessage = async ({ data }) => {
     }
   } else if (data.type === 'frame') {
     if (watching) take(data.bitmap); else data.bitmap.close();
-  } else if (data.type === 'learn') {
-    learning = data.on;
   } else if (data.type === 'stop') {
     run++;
     watching = false;

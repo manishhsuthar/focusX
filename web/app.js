@@ -1,6 +1,6 @@
 import { $, h, choices, clockTime, countdown, duration, ribbon } from './dom.js';
 import { Camera } from './camera.js';
-import { createAttention, average, fit, CALIBRATION_VERSION, DEFAULT_CALIBRATION } from './attention.js';
+import { createAttention, middle, fit, CALIBRATION_VERSION, DEFAULT_CALIBRATION } from './attention.js';
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
 import { dayKey, daysUntil, totals } from './stats.js';
@@ -127,6 +127,36 @@ function onTick(now, sample) {
   else if (rest) breakTick(now);
 }
 
+/* ---------- what the camera sees ---------- */
+
+const box = h('div', { class: 'cal-box', hidden: true });
+const label = h('p', { class: 'cal-live', id: 'cal-live' });
+const view = h('div', { class: 'cal-view' }, camera.video, box, label);
+
+function openView(host) {
+  host.replaceChildren(view);
+  camera.video.play().catch(() => {});   // taking a video off the page pauses it
+}
+
+function closeView() {
+  view.remove();
+  $('show-camera').setAttribute('aria-expanded', 'false');
+  $('show-camera').textContent = 'Show camera';
+}
+
+function showLook(sample, text, good) {
+  if (!view.isConnected) return;
+  const { videoWidth: w, videoHeight: height } = camera.video;
+  if (w) view.style.aspectRatio = `${w} / ${height}`;
+  label.textContent = text;
+  label.classList.toggle('bad', !good);
+  box.hidden = !sample?.box;
+  if (!sample?.box) return;
+  const [x0, y0, x1, y1] = sample.box;
+  box.classList.toggle('bad', !good);
+  box.style.cssText = `left:${(1 - x1) * 100}%;top:${y0 * 100}%;width:${(x1 - x0) * 100}%;height:${(y1 - y0) * 100}%`;   // the picture is mirrored
+}
+
 /* ---------- plan ---------- */
 
 export const subjects = () => store.doc.subjects.filter((s) => !s.archived)
@@ -229,6 +259,7 @@ async function start(withCamera) {
   lastState = null;
   store.doc.trace = { block: meta.id, rows: [] };
   $('focus-time').textContent = clockTime(block.startedAt);
+  $('show-camera').hidden = !withCamera;
   $('focus-what').replaceChildren(subjectName(meta.subjectId), meta.topic ? h('span', {}, `: ${meta.topic}`) : '');
   $('washroom').firstChild.textContent = 'Washroom ';
   show('focus');
@@ -241,7 +272,7 @@ const WORDS = {
   off: 'The camera stopped, so the clock is paused.', glance: 'Looked away',
   away: 'Look back at your work!', gone: 'Come back to your desk!',
   phone: 'Phone spotted. Put it away and the clock runs again.', sleepy: 'Your eyes are closing. Stand up for a moment.',
-  youtube: 'Clock stopped. YouTube is asking if this video is for study.',
+  youtube: 'YouTube is asking: is this video for study?',
 };
 
 function currentState(sample) {
@@ -263,6 +294,7 @@ function blockTick(now, sample) {
     }
     if (pausedFor) state = 'washroom';
   }
+  showLook(sample, pausedFor ? 'Paused' : NAMES[state] ?? 'Camera restarting', FOCUS.has(state) || !!pausedFor);
   const before = block.last;
   const events = block.tick(now, state);
   if (youtube === 'study' && FOCUS.has(state)) meta.youtubeSec += Math.min(2, (now - before) / 1000);
@@ -284,7 +316,9 @@ function blockTick(now, sample) {
   if (!newSecond) return;
   if (sample && !sample.stopped) {   // head angles of the latest block only, to tune the tracker if it gets you wrong
     const from = sample.face ? sample : sample.body;
-    store.doc.trace.rows.push([Math.round(block.elapsed), sample.face ? 'f' : from ? 'b' : '-', Math.round(from?.yaw ?? 0), Math.round(from?.pitch ?? 0), state]);
+    store.doc.trace.rows.push([Math.round(block.elapsed), sample.face ? 'f' : from ? 'b' : '-', Math.round(from?.yaw ?? 0), Math.round(from?.pitch ?? 0), state,
+      Math.round(sample.body?.yaw ?? 0), Math.round(sample.body?.pitch ?? 0), sample.faces,
+      ...['x', 'y', 'size'].map((k) => Math.round((sample[k] ?? 0) * 100))]);
   }
   if (second % 2 === 0) sendLive(true);
   if (second % 20 === 0) { store.doc.draft = record(); save(); }
@@ -331,6 +365,7 @@ function finish() {
   const done = record();
   const { capped } = block;
   block = null;
+  closeView();
   alarm.update(0, false);
   document.body.classList.remove('alarm');
   camera.stop();
@@ -430,15 +465,13 @@ export async function calibrate() {
   const done = Promise.withResolvers();
   calibration = { step: 'loading', seen: {}, done, wasOff: camera.state !== 'on' };
   alarm.unlock();
-  $('cal-live').textContent = '';
+  label.textContent = '';
   setStep('loading');
   $('calibrate').showModal();
   try {
     await camera.start();
     if (!calibration) return done.promise;
-    camera.learn(true);
-    $('cal-video').replaceChildren(camera.video);
-    camera.video.play().catch(() => {});
+    openView($('cal-host'));
     setStep('screen');
   } catch (err) {
     if (calibration) { setStep('failed'); $('cal-text').textContent = err.message; }
@@ -452,16 +485,17 @@ const STEPS = {
   screen: ['1 of 4: Look at your laptop screen', 'Sit the way you study. Press the button and read this text until you hear the sound, about 3 seconds.', 'I am looking at the screen'],
   book: ['2 of 4: Look at your book', 'Put the book where you keep it. Press the button, then read the book until you hear the sound. Do not look up before that.', 'Ready, 2 seconds to look down'],
   away: ['3 of 4: Now look away', 'Look where you look when you get distracted: the window, the door, the side of the room. Press the button and keep looking there until the sound.', 'Ready, 2 seconds to look away'],
-  check: ['4 of 4: Test the alarm', 'Look away for 2 seconds. The alarm must sound. Then look at your screen and your book: it must stay quiet. If either is wrong, do it again.', 'It works, save'],
+  check: ['4 of 4: Test the alarm', 'The box must stay on your own face. Do each thing below until it is ticked, then save. If one never gets its tick, do the set-up again.', 'Save'],
 };
 const UNCLEAR = {
   screen: 'I could not see your face clearly. Turn on a light in front of you, sit in the middle of the picture and try again.',
   book: 'I could not see you while you looked down. Tilt the laptop screen back a little, or move the laptop farther away, so your head and shoulders are in the picture. Then try again.',
-  away: 'That looked almost the same as your screen or book. Turn your head the way you really do when you drift, then try again.',
+  away: 'That looked almost the same as your screen or book. Check that the green box is on your own face, not on something behind you. Then turn your head the way you really do when you drift, and try again.',
 };
 
 function setStep(step) {
-  Object.assign(calibration, { step, faces: [], bodies: [], from: null, awayAt: null });
+  Object.assign(calibration, { step, faces: [], bodies: [], from: null, awayAt: null, ticks: new Set() });
+  $('cal-list').hidden = step !== 'check';
   const [title, text, button] = STEPS[step];
   $('cal-title').textContent = title;
   $('cal-text').textContent = text;
@@ -478,22 +512,32 @@ function calibrationTick(now, sample) {
   if (!sample || sample.stopped) return;
   if (c.step === 'check') {
     const state = c.read(sample);
-    $('cal-live').textContent = NAMES[state];
+    showLook(sample, NAMES[state], FOCUS.has(state));
     c.awayAt = FOCUS.has(state) ? null : c.awayAt ?? now;
     alarm.update(now, c.awayAt !== null && now - c.awayAt > 1500);
-    $('cal-live').classList.toggle('bad', alarm.on);
+    if (alarm.on) c.ticks.add('alarm');
+    c.steady = state === c.lastState ? c.steady + 1 : 1;    // about a second of the same answer
+    c.lastState = state;
+    if (c.steady >= 4 && FOCUS.has(state)) c.ticks.add(state);
+    renderTicks();
     return;
   }
-  $('cal-live').textContent = sample.face ? 'I can see you' : sample.body ? 'Face hidden, that is fine' : 'I cannot see you';
+  showLook(sample, sample.faces > 1 ? `I see ${sample.faces} faces. The box must be on yours`
+    : sample.face ? 'I can see you' : c.step === 'screen' ? 'I cannot see your face' : 'Face hidden, that is fine', sample.face || c.step !== 'screen');
   if (!c.from || now < c.from) return;
-  if (sample.face) c.faces.push({ yaw: sample.yaw, pitch: sample.pitch });
+  if (sample.face) c.faces.push(sample);
   if (sample.body) c.bodies.push(sample.body);
   if (now - c.from < 3000) return;
   // Four looks a second for three seconds; trust a view that worked at least half the time.
-  c.seen[c.step] = { face: c.faces.length >= 6 ? average(c.faces) : null, body: c.bodies.length >= 6 ? average(c.bodies) : null };
-  const { problem, calibration: result } = fit(c.seen);
+  c.seen[c.step] = {
+    face: c.faces.length >= 6 ? middle(c.faces) : null,
+    place: c.faces.length >= 6 ? middle(c.faces, ['x', 'y', 'size']) : null,
+    body: c.bodies.length >= 6 ? middle(c.bodies) : null,
+  };
+  const { problem, calibration: result, oneZone } = fit(c.seen);
   if (problem) {
     const { step } = c;
+    delete c.seen[step];
     chime([330, 330], 0.25);
     setStep(step);
     $('cal-text').textContent = UNCLEAR[problem];
@@ -501,8 +545,16 @@ function calibrationTick(now, sample) {
   }
   chime([520, 780], 0.3);
   c.result = result;
+  c.oneZone = oneZone;
   setStep({ screen: 'book', book: 'away', away: 'check' }[c.step]);
-  if (c.step === 'check') c.read = newReader({ calibration: result });
+  if (c.step === 'check') { c.read = newReader({ calibration: result }); renderTicks(); }
+}
+
+function renderTicks() {
+  const { ticks, seen, oneZone } = calibration;
+  const jobs = [['screen', 'Look at your screen for a second'], ...(seen.book && !oneZone ? [['book', 'Look at your book for a second']] : []), ['alarm', 'Look away until the alarm rings']];
+  $('cal-list').replaceChildren(...jobs.map(([key, label]) => h('li', { class: ticks.has(key) ? 'done' : '' }, label)));
+  $('cal-go').disabled = !jobs.every(([key]) => ticks.has(key));
 }
 
 function closeCalibration(saved) {
@@ -511,9 +563,7 @@ function closeCalibration(saved) {
   if (saved) { store.doc.calibration = { ...result, at: Date.now() }; save(); }
   calibration = null;
   alarm.update(0, false);
-  $('cal-live').classList.remove('bad');
-  camera.learn(false);
-  $('cal-video').replaceChildren();
+  closeView();
   $('calibrate').close();
   if (wasOff && (!saved || ui.page !== 'study')) camera.stop();
   done.resolve(saved);
@@ -548,6 +598,12 @@ function wire() {
   };
   $('washroom').onclick = togglePause;
   $('park').onclick = park;
+  $('show-camera').onclick = () => {
+    if (view.isConnected) return closeView();
+    openView($('focus-host'));
+    $('show-camera').setAttribute('aria-expanded', 'true');
+    $('show-camera').textContent = 'Hide camera';
+  };
   $('end').onclick = finish;
   $('clock').onclick = () => $('clock').classList.toggle('covered');
   $('review-form').onsubmit = (e) => {
@@ -570,7 +626,7 @@ function wire() {
     $('cal-go').textContent = 'Keep looking until the sound…';
   };
   $('cal-skip').onclick = () => {
-    if (calibration.step === 'check') { calibration.seen = {}; setStep('screen'); } else setStep('away');
+    if (calibration.step === 'check') { calibration.seen = {}; setStep('screen'); } else { delete calibration.seen.book; setStep('away'); }
   };
   $('cal-close').onclick = () => closeCalibration(false);
   $('calibrate').addEventListener('cancel', (e) => { e.preventDefault(); closeCalibration(false); });
