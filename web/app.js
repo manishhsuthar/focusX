@@ -1,0 +1,591 @@
+import { $, h, choices, clockTime, countdown, duration, ribbon } from './dom.js';
+import { Camera } from './camera.js';
+import { createAttention, average, fit, CALIBRATION_VERSION, DEFAULT_CALIBRATION } from './attention.js';
+import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
+import { Alarm } from './alarm.js';
+import { dayKey, daysUntil, totals } from './stats.js';
+import { renderReport } from './report.js';
+import { renderSetup } from './setup.js';
+
+const DEFAULTS = {
+  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true,
+};
+export const CAUSES = {
+  pen: 'Playing with pen', thoughts: 'My own thoughts', people: 'People or noise', tired: 'Tired', hard: 'Topic was hard or boring',
+  laptop: 'Something on the laptop', other: 'Something else',
+};
+const IDEAS = [
+  { title: 'Washroom, then water', text: 'Go even if you only half need to, so it does not interrupt the next block. Fill your bottle on the way back.' },
+  { title: 'Walk for two minutes', text: 'Any room, any direction. Just get out of the chair.' },
+  { title: 'Look far away', text: 'Go to a window and look at the farthest thing you can see for 20 seconds. Do it three times.' },
+  { title: 'Loosen up', text: 'Roll your shoulders ten times. Turn your head slowly to each side. Shake out your hands and wrists.' },
+  { title: 'Breathe slowly', text: 'Breathe in while the bar grows, out while it shrinks. Ten rounds.', breathe: true },
+  { title: 'Clear the desk', text: 'Leave only the book, water and one pen. Put the pen out of reach unless the next block needs writing.' },
+  { title: 'Wash your face', text: 'Cold water, then a small snack if you are hungry.' },
+];
+
+const store = { doc: null, saving: null, again: false, broken: false };
+const ui = { page: 'study', stage: 'plan', subjectId: null, minutes: null, idea: 0 };
+let block = null;             // the running Block
+let meta = null;              // its id, subject, topic and notes
+let read = null;              // attention reader
+let pausedFor = null;         // null or { left, backSince } while in the washroom
+let rest = null;              // the running break
+let calibration = null;       // set-up dialog state
+let youtube = 'none';
+let lastSecond = 0;
+let lastState = null;
+const alarm = new Alarm(() => store.doc.settings.alarm);
+const chime = (notes, volume) => alarm.chime(notes, volume);
+let lock = null;
+
+/* ---------- saving ---------- */
+
+async function api(path, body) {
+  const res = await fetch(`/api/${path}`, body && {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-FocusX': '1' }, body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+function banner(text) {
+  $('banner').textContent = text;
+  $('banner').hidden = !text;
+}
+
+export async function save() {
+  if (store.broken) return;
+  if (store.saving) { store.again = true; return store.saving; }
+  store.saving = (async () => {
+    try {
+      do {
+        store.again = false;
+        const { status, body } = await api('data', store.doc);
+        if (status === 409) {
+          store.broken = true;
+          banner('focusX was changed in another tab, so this tab has stopped saving. Close the other tab, then reload this one.');
+          return;
+        }
+        if (status !== 200) throw new Error(body.error);
+        store.doc.rev = body.rev;
+        banner('');
+      } while (store.again);
+    } catch {
+      banner('Not saved: the focusX server is not running. Start it again with "python3 server.py" and this tab will catch up.');
+    } finally {
+      store.saving = null;
+    }
+  })();
+  return store.saving;
+}
+
+async function loadLog() {
+  const { status, body } = await api('data');
+  if (status !== 200) throw new Error(body.error);
+  store.doc = {
+    rev: body.rev ?? 0, subjects: body.subjects ?? [], blocks: body.blocks ?? [], breaks: body.breaks ?? [],
+    thoughts: body.thoughts ?? [], calibration: body.calibration?.version === CALIBRATION_VERSION ? body.calibration : null,
+    settings: { ...DEFAULTS, ...body.settings }, trace: body.trace ?? null,
+  };
+  if (body.draft) {             // the browser closed in the middle of a block
+    if (body.draft.focusedSec >= 30) store.doc.blocks.push(body.draft);
+    save();
+  }
+}
+
+/* ---------- sound and notices ---------- */
+
+function notify(title, body) {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = new Notification(title, { body, tag: 'focusx', renotify: true, icon: 'icon.svg' });
+  n.onclick = () => { window.focus(); n.close(); };
+}
+
+async function keepScreenOn(on) {
+  try {
+    if (on && !lock && !document.hidden) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } else if (!on) await lock?.release();
+  } catch { /* the screen may dim; nothing else depends on it */ }
+}
+
+/* ---------- camera ---------- */
+
+const camera = new Camera({ onTick, onStatus: (state, message) => {
+  if (state === 'failed' && block) banner(`${message} The clock is paused. End the block, or fix the camera and press Resume.`);
+} });
+
+const newReader = (extra) => createAttention({
+  calibration: store.doc.calibration ?? DEFAULT_CALIBRATION, level: store.doc.settings.level, watchPhone: store.doc.settings.watchPhone, ...extra,
+});
+
+/** Runs about four times a second, driven by the worker so it never slows down in the background. */
+function onTick(now, sample) {
+  if (calibration) calibrationTick(now, sample);
+  if (block) blockTick(now, sample);
+  else if (rest) breakTick(now);
+}
+
+/* ---------- plan ---------- */
+
+export const subjects = () => store.doc.subjects.filter((s) => !s.archived)
+  .sort((a, b) => (a.exam ?? '9').localeCompare(b.exam ?? '9'));
+const subjectName = (id) => store.doc.subjects.find((s) => s.id === id)?.name ?? 'Deleted subject';
+
+export function examNote(subject) {
+  if (!subject.exam) return null;
+  const d = daysUntil(subject.exam);
+  return d < 0 ? 'exam done' : d === 0 ? 'exam today' : d === 1 ? 'exam tomorrow' : `exam in ${d} days`;
+}
+
+export function addSubject(name, exam) {
+  const subject = { id: crypto.randomUUID(), name: name.trim(), exam: exam || null, goalMin: 120, slot: store.doc.subjects.length };
+  store.doc.subjects.push(subject);
+  save();
+  return subject;
+}
+
+function renderPlan() {
+  const list = subjects();
+  if (!list.some((s) => s.id === ui.subjectId)) {
+    const last = store.doc.blocks.at(-1)?.subjectId;
+    ui.subjectId = list.some((s) => s.id === last) ? last : list[0]?.id ?? null;
+  }
+  choices($('subject-chips'), list.map((s) => ({ value: s.id, label: s.name, note: examNote(s) })), ui.subjectId,
+    (id) => { ui.subjectId = id; });
+  $('subject-chips').append(h('button', {
+    type: 'button', class: 'quiet', onclick: () => { $('add-subject').hidden = false; $('add-subject').elements.name.focus(); },
+  }, '+ Add subject'));
+  if (!list.length) $('add-subject').hidden = false;
+
+  const suggested = suggestLength(store.doc.blocks.at(-1));
+  ui.minutes ??= suggested;
+  const lengths = [...new Set([10, 15, 25, 40, 50, suggested])].sort((a, b) => a - b);
+  const pick = (m) => { ui.minutes = m; $('start').textContent = `Start ${m} min`; };
+  choices($('length-chips'), lengths.map((m) => ({ value: m, label: `${m} min`, note: m === suggested && store.doc.blocks.length ? 'suggested' : null })), ui.minutes, pick);
+  pick(ui.minutes);
+  $('start').disabled = $('start-nocam').disabled = !list.length;
+  $('plan-hint').textContent = store.doc.calibration
+    ? 'The clock runs only while you look at your laptop or book. Video stays on this computer and is never saved.'
+    : 'First start takes a minute to set up the camera. Video stays on this computer and is never saved.';
+}
+
+function show(stage) {
+  ui.stage = stage;
+  for (const id of ['plan', 'focus', 'review', 'break']) $(id).hidden = id !== stage;
+  document.body.classList.toggle('focusing', stage === 'focus');
+  $('diary').hidden = stage === 'focus';
+  if (stage === 'plan') { renderPlan(); $('plan-time').textContent = clockTime(Date.now()); }
+  if (stage !== 'focus') { document.title = 'focusX'; renderDiary(); }
+}
+
+function renderDiary() {
+  const today = dayKey(Date.now());
+  const blocks = store.doc.blocks.filter((b) => dayKey(b.start) === today);
+  const longest = Math.max(...blocks.map((b) => b.segments.at(-1)?.[1] ?? 0), 1);
+  const lines = blocks.toReversed().map((b) => {
+    const strip = h('div', { class: 'ribbon' });
+    requestAnimationFrame(() => ribbon(strip, b.segments, longest));
+    return h('div', { class: 'line' }, h('div', { class: 'margin' }, clockTime(b.start)), h('div', { class: 'body' },
+      h('div', { class: 'sum' }, h('span', {}, [subjectName(b.subjectId), b.topic].filter(Boolean).join(': ')),
+        h('span', {}, `${duration(b.focusedSec)} focused, ${b.distractions.length} ${b.distractions.length === 1 ? 'drift' : 'drifts'}`)), strip));
+  });
+  const t = totals(blocks);
+  if (blocks.length) {
+    lines.unshift(h('div', { class: 'line total' }, h('div', { class: 'margin' }, 'Today'),
+      h('div', { class: 'body' }, `${duration(t.focused)} of real focus`)));
+  }
+  $('diary').replaceChildren(...lines);
+}
+
+/* ---------- a focus block ---------- */
+
+async function start(withCamera) {
+  alarm.unlock();               // browsers allow sound only after a click
+  if (withCamera) {
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if (!store.doc.calibration && !await calibrate()) return;
+    $('start').disabled = true;
+    $('start').textContent = 'Starting camera…';
+    try {
+      await camera.start();
+    } catch (err) {
+      banner(err.message);
+      return;
+    } finally {
+      $('start').disabled = false;
+      $('start').textContent = `Start ${ui.minutes} min`;
+    }
+  }
+  banner('');
+  block = new Block({ plannedSec: ui.minutes * 60, graceSec: store.doc.settings.graceSec, startedAt: Date.now() });
+  meta = { id: crypto.randomUUID(), subjectId: ui.subjectId, topic: $('topic').value.trim(), withCamera, youtubeSec: 0 };
+  read = newReader();
+  pausedFor = null;
+  rest = null;
+  youtube = 'none';
+  lastSecond = 0;
+  lastState = null;
+  store.doc.trace = { block: meta.id, rows: [] };
+  $('focus-time').textContent = clockTime(block.startedAt);
+  $('focus-what').replaceChildren(subjectName(meta.subjectId), meta.topic ? h('span', {}, `: ${meta.topic}`) : '');
+  $('washroom').firstChild.textContent = 'Washroom ';
+  show('focus');
+  keepScreenOn(true);
+  paint(withCamera ? 'screen' : 'timer');
+}
+
+const WORDS = {
+  screen: 'On your laptop', book: 'On your book', timer: 'Timer only, camera is off', washroom: 'Take your time. The clock waits for you.',
+  off: 'The camera stopped, so the clock is paused.', glance: 'Looked away',
+  away: 'Look back at your work!', gone: 'Come back to your desk!',
+  phone: 'Phone spotted. Put it away and the clock runs again.', sleepy: 'Your eyes are closing. Stand up for a moment.',
+  youtube: 'Clock stopped. YouTube is asking if this video is for study.',
+};
+
+function currentState(sample) {
+  if (!meta.withCamera) return youtube === 'asking' ? 'youtube' : 'timer';
+  if (camera.state !== 'on' || !sample || sample.stopped) return 'off';
+  const seen = read(sample);
+  return youtube === 'asking' ? 'youtube' : seen;
+}
+
+function blockTick(now, sample) {
+  let state = currentState(sample);
+  if (pausedFor) {
+    // Resume by itself, but only after it has seen you leave and then sit down again.
+    if (sample && !sample.stopped) {
+      const here = sample.face && FOCUS.has(state);
+      if (!sample.face) { pausedFor.goneSince ??= now; if (now - pausedFor.goneSince > 3000) pausedFor.left = true; } else pausedFor.goneSince = null;
+      pausedFor.backSince = here && pausedFor.left ? pausedFor.backSince ?? now : null;
+      if (pausedFor.backSince && now - pausedFor.backSince > 2500) { togglePause(); chime([660, 520], 0.1); }
+    }
+    if (pausedFor) state = 'washroom';
+  }
+  const before = block.last;
+  const events = block.tick(now, state);
+  if (youtube === 'study' && FOCUS.has(state)) meta.youtubeSec += Math.min(2, (now - before) / 1000);
+
+  for (const e of events) {
+    if (e.type === 'distracted') {
+      notify(`Back to ${subjectName(meta.subjectId)}`, WORDS[e.kind] ?? WORDS.away);
+    } else if (e.type === 'complete') return finish();
+  }
+  alarm.update(now, block.mode === 'distracted' && isDistraction(state));
+  document.body.classList.toggle('alarm', alarm.on);
+
+  const second = Math.floor(now / 1000);
+  if (second === lastSecond && state === lastState && !events.length) return;
+  const newSecond = second !== lastSecond;
+  lastSecond = second;
+  lastState = state;
+  paint(state);
+  if (!newSecond) return;
+  if (sample && !sample.stopped) {   // head angles of the latest block only, to tune the tracker if it gets you wrong
+    const from = sample.face ? sample : sample.body;
+    store.doc.trace.rows.push([Math.round(block.elapsed), sample.face ? 'f' : from ? 'b' : '-', Math.round(from?.yaw ?? 0), Math.round(from?.pitch ?? 0), state]);
+  }
+  if (second % 2 === 0) sendLive(true);
+  if (second % 20 === 0) { store.doc.draft = record(); save(); }
+}
+
+function paint(state) {
+  const stopped = block.mode === 'distracted' || !!pausedFor || state === 'off';
+  const left = countdown(block.plannedSec - block.focusedSec);
+  $('clock-text').textContent = left;
+  $('clock').classList.toggle('stopped', stopped);
+  const alert = block.mode === 'distracted' && isDistraction(state);
+  const word = !alert && isDistraction(state) ? 'glance' : state;
+  $('status').classList.toggle('alert', alert);
+  const text = $('status').lastElementChild;
+  if (text.textContent !== WORDS[word]) text.textContent = WORDS[word];
+  $('status').firstElementChild.style.background = { screen: 'var(--s1)', timer: 'var(--s1)', book: 'var(--s3)' }[word] ?? '';
+  document.title = alert ? `Come back! ${left}` : pausedFor ? `Paused ${left}` : `${left} ${subjectName(meta.subjectId)}`;
+  const base = block.segments.at(-1)?.[1] ?? 0;
+  const live = block.heldSec ? [...block.segments, [base, base + block.heldSec, block.mode === 'returning' ? block.lastFocus : state]] : block.segments;
+  ribbon($('ribbon'), live, Math.max(block.plannedSec, block.elapsed), { legend: true });
+}
+
+async function sendLive(running) {
+  try {
+    const { body } = await api('live', { running, block: meta?.id ?? null, subject: meta ? subjectName(meta.subjectId) : '' });
+    youtube = running ? body.youtube?.state ?? 'none' : 'none';
+  } catch { youtube = 'none'; }
+}
+
+async function togglePause() {
+  if (!block) return;
+  if (!pausedFor && camera.state !== 'on' && meta.withCamera) {   // "Resume" after the camera failed
+    try { await camera.start(); banner(''); } catch (err) { banner(err.message); }
+    return;
+  }
+  pausedFor = pausedFor ? null : { left: false, backSince: null, goneSince: null };
+  $('washroom').firstChild.textContent = pausedFor ? 'I am back ' : 'Washroom ';
+}
+
+const record = () => ({ id: meta.id, subjectId: meta.subjectId, topic: meta.topic, youtubeSec: Math.round(meta.youtubeSec), camera: meta.withCamera, ...block.toJSON() });
+
+function finish() {
+  block.end();
+  const done = record();
+  const { capped } = block;
+  block = null;
+  alarm.update(0, false);
+  document.body.classList.remove('alarm');
+  camera.stop();
+  keepScreenOn(false);
+  sendLive(false);
+  delete store.doc.draft;
+  if (done.focusedSec < 30) { save(); show('plan'); return; }   // started by mistake
+  store.doc.blocks.push(done);
+  save();
+  chime([520, 660, 780], 0.2);
+  notify('Block done', `${duration(done.focusedSec)} of real focus. Time for a break.`);
+
+  ui.minutes = null;
+  meta.record = done;
+  $('review-time').textContent = clockTime(done.end);
+  $('review-title').textContent = `${duration(done.focusedSec)} of real focus`;
+  const n = done.distractions.length;
+  $('review-text').textContent = [
+    n ? `You drifted ${n} ${n === 1 ? 'time' : 'times'}, ${duration(done.awaySec)} in total.` : 'You did not drift once.',
+    `Longest unbroken stretch: ${duration(done.bestStreak)}.`,
+    capped ? 'You have sat here long enough, so take the break now. The next block will be shorter.' : '',
+  ].filter(Boolean).join(' ');
+  $('cause-field').hidden = !n;
+  choices($('cause-chips'), Object.entries(CAUSES).map(([value, label]) => ({ value, label })), null, (c) => { done.cause = c; });
+  $('recall').value = '';
+  show('review');
+  ribbon($('review-ribbon'), done.segments, done.segments.at(-1)[1], { legend: true });
+}
+
+/* ---------- break ---------- */
+
+function takeBreak() {
+  const { settings } = store.doc;
+  const today = store.doc.blocks.filter((b) => dayKey(b.start) === dayKey(Date.now()));
+  const long = today.length % settings.longEvery === 0;
+  rest = { start: Date.now(), plannedSec: (long ? settings.longBreakMin : settings.breakMin) * 60, over: false };
+  $('break-what').textContent = long ? 'Long break. You have earned it.' : 'Break';
+  $('break-time').textContent = clockTime(rest.start);
+  ui.idea = today.length % 2 ? 0 : ui.idea + 1;
+  renderIdea();
+  renderParked();
+  show('break');
+  breakTick(Date.now());
+}
+
+function renderIdea() {
+  const idea = IDEAS[ui.idea % IDEAS.length];
+  $('idea-title').textContent = idea.title;
+  $('idea-text').textContent = idea.text;
+  $('breath').hidden = !idea.breathe;
+}
+
+function breakTick(now) {
+  const left = rest.plannedSec - (now - rest.start) / 1000;
+  const text = left > 0 ? countdown(left) : '0:00';
+  if ($('break-clock').textContent !== text) {
+    $('break-clock').textContent = text;
+    document.title = left > 0 ? `Break ${text}` : 'Break is over';
+  }
+  if (left <= 0 && !rest.over) {
+    rest.over = true;
+    chime([660, 520, 660], 0.25);
+    notify('Break is over', 'Sit down and start the next block.');
+    $('break-what').textContent = 'Break is over. Sit down before you feel ready.';
+  }
+}
+
+function endBreak() {
+  if (rest) {
+    store.doc.breaks.push({ start: rest.start, end: Date.now(), plannedSec: rest.plannedSec });
+    rest = null;
+    save();
+  }
+  show('plan');
+}
+
+/* ---------- parked thoughts ---------- */
+
+function renderParked() {
+  const open = store.doc.thoughts.filter((t) => !t.done);
+  $('parked').replaceChildren(...(open.length ? [h('h2', {}, 'Thoughts you parked'), h('ul', { class: 'thoughts' }, open.map((t) => h('li', {},
+    h('label', {}, h('input', { type: 'checkbox', onchange: (e) => { t.done = e.target.checked; save(); } }), t.text))))] : []));
+}
+
+function park() {
+  $('thought-text').value = '';
+  $('thought').returnValue = '';
+  $('thought').showModal();
+}
+
+/* ---------- camera set-up ---------- */
+
+const NAMES = { screen: 'Laptop', book: 'Book', away: 'Looking away', gone: 'No one here', phone: 'Phone', sleepy: 'Eyes closed' };
+
+/** Opens the set-up dialog. Resolves true once saved. */
+export async function calibrate() {
+  const done = Promise.withResolvers();
+  calibration = { step: 'loading', seen: {}, done, wasOff: camera.state !== 'on' };
+  alarm.unlock();
+  $('cal-live').textContent = '';
+  setStep('loading');
+  $('calibrate').showModal();
+  try {
+    await camera.start();
+    if (!calibration) return done.promise;
+    camera.learn(true);
+    $('cal-video').replaceChildren(camera.video);
+    camera.video.play().catch(() => {});
+    setStep('screen');
+  } catch (err) {
+    if (calibration) { setStep('failed'); $('cal-text').textContent = err.message; }
+  }
+  return done.promise;
+}
+
+const STEPS = {
+  loading: ['Starting the camera', 'Allow the camera if your browser asks. The first time takes a few seconds.', null],
+  failed: ['The camera did not start', '', 'Try again'],
+  screen: ['1 of 4: Look at your laptop screen', 'Sit the way you study. Press the button and read this text until you hear the sound, about 3 seconds.', 'I am looking at the screen'],
+  book: ['2 of 4: Look at your book', 'Put the book where you keep it. Press the button, then read the book until you hear the sound. Do not look up before that.', 'Ready, 2 seconds to look down'],
+  away: ['3 of 4: Now look away', 'Look where you look when you get distracted: the window, the door, the side of the room. Press the button and keep looking there until the sound.', 'Ready, 2 seconds to look away'],
+  check: ['4 of 4: Test the alarm', 'Look away for 2 seconds. The alarm must sound. Then look at your screen and your book: it must stay quiet. If either is wrong, do it again.', 'It works, save'],
+};
+const UNCLEAR = {
+  screen: 'I could not see your face clearly. Turn on a light in front of you, sit in the middle of the picture and try again.',
+  book: 'I could not see you while you looked down. Tilt the laptop screen back a little, or move the laptop farther away, so your head and shoulders are in the picture. Then try again.',
+  away: 'That looked almost the same as your screen or book. Turn your head the way you really do when you drift, then try again.',
+};
+
+function setStep(step) {
+  Object.assign(calibration, { step, faces: [], bodies: [], from: null, awayAt: null });
+  const [title, text, button] = STEPS[step];
+  $('cal-title').textContent = title;
+  $('cal-text').textContent = text;
+  $('cal-go').hidden = !button;
+  $('cal-go').disabled = false;
+  $('cal-go').textContent = button ?? '';
+  $('cal-skip').hidden = step !== 'book' && step !== 'check';
+  $('cal-skip').textContent = step === 'check' ? 'Do it again' : 'I only use the laptop';
+  alarm.update(0, false);
+}
+
+function calibrationTick(now, sample) {
+  const c = calibration;
+  if (!sample || sample.stopped) return;
+  if (c.step === 'check') {
+    const state = c.read(sample);
+    $('cal-live').textContent = NAMES[state];
+    c.awayAt = FOCUS.has(state) ? null : c.awayAt ?? now;
+    alarm.update(now, c.awayAt !== null && now - c.awayAt > 1500);
+    $('cal-live').classList.toggle('bad', alarm.on);
+    return;
+  }
+  $('cal-live').textContent = sample.face ? 'I can see you' : sample.body ? 'Face hidden, that is fine' : 'I cannot see you';
+  if (!c.from || now < c.from) return;
+  if (sample.face) c.faces.push({ yaw: sample.yaw, pitch: sample.pitch });
+  if (sample.body) c.bodies.push(sample.body);
+  if (now - c.from < 3000) return;
+  // Four looks a second for three seconds; trust a view that worked at least half the time.
+  c.seen[c.step] = { face: c.faces.length >= 6 ? average(c.faces) : null, body: c.bodies.length >= 6 ? average(c.bodies) : null };
+  const { problem, calibration: result } = fit(c.seen);
+  if (problem) {
+    const { step } = c;
+    chime([330, 330], 0.25);
+    setStep(step);
+    $('cal-text').textContent = UNCLEAR[problem];
+    return;
+  }
+  chime([520, 780], 0.3);
+  c.result = result;
+  setStep({ screen: 'book', book: 'away', away: 'check' }[c.step]);
+  if (c.step === 'check') c.read = newReader({ calibration: result });
+}
+
+function closeCalibration(saved) {
+  if (!calibration) return;
+  const { done, wasOff, result } = calibration;
+  if (saved) { store.doc.calibration = { ...result, at: Date.now() }; save(); }
+  calibration = null;
+  alarm.update(0, false);
+  $('cal-live').classList.remove('bad');
+  camera.learn(false);
+  $('cal-video').replaceChildren();
+  $('calibrate').close();
+  if (wasOff && (!saved || ui.page !== 'study')) camera.stop();
+  done.resolve(saved);
+}
+
+/* ---------- pages ---------- */
+
+export function openPage(page) {
+  ui.page = page;
+  for (const b of document.querySelectorAll('[data-page]')) {
+    if (b.dataset.page === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
+  }
+  if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), refresh: () => openPage('setup') });
+  if (page === 'study' && ui.stage === 'plan') show('plan');
+}
+
+function wire() {
+  document.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page)));
+  $('start').onclick = () => start(true);
+  $('start-nocam').onclick = () => start(false);
+  $('add-subject').onsubmit = (e) => {
+    e.preventDefault();
+    const { name, exam } = e.target.elements;
+    if (!name.value.trim()) return;
+    ui.subjectId = addSubject(name.value, exam.value).id;
+    e.target.reset();
+    e.target.hidden = true;
+    renderPlan();
+    $('topic').focus();
+  };
+  $('washroom').onclick = togglePause;
+  $('park').onclick = park;
+  $('end').onclick = finish;
+  $('clock').onclick = () => $('clock').classList.toggle('covered');
+  $('review-form').onsubmit = (e) => {
+    e.preventDefault();
+    meta.record.recall = $('recall').value.trim();
+    save();
+    takeBreak();
+  };
+  $('idea-more').onclick = () => { ui.idea += 1; renderIdea(); };
+  $('next').onclick = endBreak;
+  $('thought').addEventListener('close', () => {
+    const text = $('thought-text').value.trim();
+    if ($('thought').returnValue === 'save' && text) { store.doc.thoughts.push({ at: Date.now(), text, done: false }); save(); }
+  });
+  $('cal-go').onclick = () => {
+    if (calibration.step === 'failed') { const { done } = calibration; calibration = null; $('calibrate').close(); calibrate().then(done.resolve); return; }
+    if (calibration.step === 'check') return closeCalibration(true);
+    calibration.from = Date.now() + (calibration.step === 'screen' ? 300 : 2000);
+    $('cal-go').disabled = true;
+    $('cal-go').textContent = 'Keep looking until the sound…';
+  };
+  $('cal-skip').onclick = () => {
+    if (calibration.step === 'check') { calibration.seen = {}; setStep('screen'); } else setStep('away');
+  };
+  $('cal-close').onclick = () => closeCalibration(false);
+  $('calibrate').addEventListener('cancel', (e) => { e.preventDefault(); closeCalibration(false); });
+  document.addEventListener('visibilitychange', () => { if (block) keepScreenOn(true); });
+  document.addEventListener('keydown', (e) => {
+    if (!block || e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
+    const act = { w: togglePause, p: park, h: () => $('clock').click() }[e.key.toLowerCase()];
+    if (act) { e.preventDefault(); act(); }
+  });
+}
+
+try {
+  await loadLog();
+  wire();
+  show('plan');
+} catch (err) {
+  banner(`Could not open your study log. ${err.message}`);
+}
