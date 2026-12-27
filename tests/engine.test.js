@@ -52,6 +52,14 @@ test('a flicker of focus does not split one drift into two', () => {
   near(b.focusedSec, 80);
 });
 
+test('one wrong look does not cancel the countdown', () => {
+  const b = make();
+  const flicker = Array.from({ length: 6 }, () => [[1.5, 'away'], [0.25, 'screen']]).flat();
+  const e = play(b, [[60, 'screen'], ...flicker]);
+  assert.deepEqual(types(e), ['distracted']);
+  assert.equal(b.distractions[0].kind, 'away');
+});
+
 test('washroom is neither focus nor distraction', () => {
   const b = make();
   play(b, [[60, 'book'], [240, 'washroom'], [60, 'book']]);

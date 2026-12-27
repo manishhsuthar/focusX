@@ -7,6 +7,7 @@ export const isDistraction = (s) => !FOCUS.has(s) && !NEUTRAL.has(s);
 
 const GAP_SEC = 10;          // no ticks for this long means the laptop slept
 const RETURN_SEC = 1.5;      // focus must last this long to end a distraction
+const SURE_SEC = 0.9;        // and this long to cancel the countdown to one, so a flicker does not
 const CAP = 1.6;             // a 25 min block never drags on past 40 min
 
 export class Block {
@@ -22,6 +23,7 @@ export class Block {
     this.lastFocus = 'screen';
     this.held = [];                   // time not yet judged: [seconds, state]
     this.mode = 'focus';              // focus | glance | distracted | returning
+    this.steady = 0;                  // seconds of focus in a row during a glance
     this.done = false;
   }
 
@@ -81,13 +83,14 @@ export class Block {
 
     if (this.mode === 'focus') {
       if (focus) this.#add(dt, state);
-      else { this.mode = 'glance'; this.held = [[dt, state]]; }
+      else { this.mode = 'glance'; this.held = [[dt, state]]; this.steady = 0; }
     } else if (this.mode === 'glance') {
-      if (focus) {                    // back within the grace time: a glance is fine
+      this.held.push([dt, state]);
+      this.steady = focus ? this.steady + dt : 0;
+      if (this.steady >= SURE_SEC) {  // back within the grace time: a glance is fine
         this.#release(this.lastFocus);
-        this.#add(dt, state);
         this.mode = 'focus';
-      } else this.held.push([dt, state]);
+      }
     } else if (this.mode === 'distracted') {
       const d = this.distractions.at(-1);
       if (focus) { this.mode = 'returning'; this.held = [[dt, state]]; }
@@ -103,7 +106,7 @@ export class Block {
       }
     }
 
-    if (this.mode === 'glance' && this.heldSec >= this.graceSec) {
+    if (this.mode === 'glance' && !focus && this.heldSec >= this.graceSec) {
       const kind = this.#mainState();
       const sec = this.heldSec;
       this.streak = 0;
@@ -124,7 +127,7 @@ export class Block {
 
   #mainState() {
     const sum = {};
-    for (const [sec, s] of this.held) sum[s] = (sum[s] || 0) + sec;
+    for (const [sec, s] of this.held) if (!FOCUS.has(s)) sum[s] = (sum[s] || 0) + sec;
     return Object.entries(sum).sort((a, b) => b[1] - a[1])[0][0];
   }
 
