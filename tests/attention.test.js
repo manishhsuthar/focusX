@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAttention, gazeFrom, headFromBody, fit, locate, middle, biggest } from '../web/attention.js';
+import { createAttention, eyeOpening, gazeFrom, headFromBody, fit, locate, middle, biggest } from '../web/attention.js';
 
 const calibration = {
   screen: { yaw: 0, pitch: -5 }, book: { yaw: 15, pitch: -40 }, reach: 1,
   body: { screen: { yaw: 0, pitch: -10 }, book: { yaw: 12, pitch: -50 } },
+  head: { screen: { yaw: 0, pitch: -5 }, book: { yaw: 14, pitch: -32 } }, eyes: { screen: 0.3, book: 0.22 },
 };
 const reader = (o) => createAttention({ calibration, ...o });
 const face = (t, yaw, pitch, more) => ({ t, face: true, yaw, pitch, body: null, objects: null, ...more });
@@ -105,15 +106,71 @@ test('a phone must be seen twice, and can be turned off', () => {
   assert.equal(off(face(2, 0, -5, { objects: seen })), 'screen');
 });
 
-test('shut eyes count as sleepy at the laptop but not at the book', () => {
-  const atScreen = reader(), atBook = reader();
-  let a, b;
-  for (let t = 0; t <= 4; t += 0.25) {
-    a = atScreen(face(t, 0, -5, { eyesShut: true }));
-    b = atBook(face(t, 15, -40, { eyesShut: true }));
+/** Feeds four looks a second and returns every answer. */
+const watch = (read, sec, look, from = 0) => Array.from({ length: sec * 4 }, (_, i) => read(face(from + i / 4, look.yaw, look.pitch, look)));
+const open = { yaw: 0, pitch: -5, headYaw: 0, headPitch: -5, open: 0.3 };
+const shut = { yaw: 0, pitch: -24, headYaw: 0, headPitch: -6, open: 0.08 };    // shut eyes seem to look far down
+const reading = { yaw: 14, pitch: -40, headYaw: 14, headPitch: -32, open: 0.22 };
+
+test('shut eyes are sleepy, not a book', () => {
+  const read = reader();
+  watch(read, 2, open);
+  const got = watch(read, 4, shut, 2);
+  assert.equal(got.includes('book'), false);
+  assert.equal(got.indexOf('sleepy'), 3, 'after three quarters of a second');
+  assert.equal(got.at(-1), 'sleepy');
+  assert.equal(read(face(6, 0, -5, open)), 'screen');
+});
+
+test('blinking is not sleeping', () => {
+  const read = reader();
+  for (let t = 0; t < 30; t += 3) {
+    assert.deepEqual([...new Set([...watch(read, 2.5, open, t), ...watch(read, 0.5, shut, t + 2.5)])], ['screen']);
   }
-  assert.equal(a, 'sleepy');
-  assert.equal(b, 'book');
+});
+
+test('reading a book lowers the eyelids, and that is fine', () => {
+  const read = reader();
+  assert.deepEqual([...new Set(watch(read, 20, reading))], ['book']);
+  assert.deepEqual([...new Set(watch(read, 20, { ...reading, headPitch: -45, open: 0.05 }, 20))], ['book'], 'head sunk lower: cannot tell');
+  assert.equal(watch(read, 8, { ...reading, open: 0.05 }, 40).at(-1), 'sleepy', 'same head, eyes fully shut for long');
+  const narrow = reader({ calibration: { ...calibration, eyes: { screen: 0.3, book: 0.12 } } });
+  assert.deepEqual([...new Set(watch(narrow, 20, { ...reading, open: 0.04 }))], ['book'], 'eyes already looked shut in the set-up');
+});
+
+test('shut eyes with a turned head are away', () => {
+  assert.equal(reader()(face(0, 40, -20, { ...shut, yaw: 40, headYaw: 40 })), 'away');
+});
+
+test('narrow eyes are not shut eyes', () => {
+  const read = reader({ calibration: { ...calibration, eyes: { screen: 0.18, book: 0.14 } } });
+  assert.deepEqual([...new Set(watch(read, 10, { ...open, open: 0.14 }))], ['screen']);
+  assert.equal(watch(read, 3, { ...shut, open: 0.05 }, 10).at(-1), 'sleepy');
+});
+
+test('eyes alone can look away', () => {
+  const read = reader();
+  assert.equal(read(face(0, 25, -5, { headYaw: 1, headPitch: -5, open: 0.3 })), 'away');
+  assert.equal(read.byEyes, true);
+  assert.equal(read(face(5, 45, -5, { headYaw: 40, headPitch: -5, open: 0.3 })), 'away');
+  assert.equal(read.byEyes, false);
+  assert.equal(read(face(10, 12, -5, { headYaw: 1, headPitch: -5, open: 0.3 })), 'screen', 'the edge of the screen');
+});
+
+test('set-up remembers how open your eyes are', () => {
+  const f = (o) => ({ face: { yaw: 0, pitch: -10, headYaw: 1, headPitch: -8, open: 0.26, ...o }, body: null });
+  const { calibration: c } = fit({ screen: f(), book: f({ pitch: -40, headPitch: -30, open: 0.2 }) });
+  assert.deepEqual(c.eyes, { screen: 0.26, book: 0.2 });
+  assert.deepEqual(c.head, { screen: { yaw: 1, pitch: -8 }, book: { yaw: 1, pitch: -30 } });
+  assert.deepEqual(c.screen, { yaw: 0, pitch: -10 });
+});
+
+test('eye opening is height over width, on any picture shape', () => {
+  const p = [];
+  for (const [a, b] of [[33, 133], [362, 263]]) { p[a] = { x: 0.1, y: 0.5 }; p[b] = { x: 0.2, y: 0.5 }; }
+  for (const [a, b] of [[159, 145], [158, 153], [386, 374], [385, 380]]) { p[a] = { x: 0.15, y: 0.48 }; p[b] = { x: 0.15, y: 0.52 }; }
+  assert.equal(eyeOpening(p, 1).toFixed(2), '0.40');
+  assert.equal(eyeOpening(p, 2).toFixed(2), '0.20');
 });
 
 test('laptop-only set-up works', () => {

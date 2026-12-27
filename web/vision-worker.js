@@ -2,7 +2,7 @@
 // It runs in a worker so it keeps going at full speed while you are in another tab.
 import { FaceLandmarker, GestureRecognizer, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import ModuleFactory from './vendor/mediapipe/vision_wasm_module_internal.js';
-import { biggest, gazeFrom, headFromBody } from './attention.js';
+import { biggest, eyeOpening, gazeFrom, headFromBody } from './attention.js';
 
 const TICK_MS = 250;
 const OBJECTS_EVERY = 10;      // look for a person or a phone every 10th tick
@@ -111,7 +111,7 @@ function look(image) {
   if (out.face) {
     const shapes = Object.fromEntries((f.faceBlendshapes[me]?.categories ?? []).map((c) => [c.categoryName, c.score]));
     Object.assign(out, list[me], gazeFrom(f.facialTransformationMatrixes[me].data, shapes), {
-      eyesShut: Math.min(shapes.eyeBlinkLeft ?? 0, shapes.eyeBlinkRight ?? 0) > 0.55,
+      open: eyeOpening(f.faceLandmarks[me], aspect),
       smile: ((shapes.mouthSmileLeft ?? 0) + (shapes.mouthSmileRight ?? 0)) / 2,
       jaw: shapes.jawOpen ?? 0,
       brow: shapes.browInnerUp ?? 0,

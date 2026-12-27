@@ -329,7 +329,7 @@ const WORDS = {
   screen: 'On your laptop', book: 'On your book', timer: 'Timer only, camera is off', washroom: 'Take your time. The clock waits for you.',
   off: 'The camera stopped, so the clock is paused.', glance: 'Looked away',
   away: 'Look back at your work!', gone: 'Come back to your desk!',
-  phone: 'Phone spotted. Put it away and the clock runs again.', sleepy: 'Your eyes are closing. Stand up for a moment.',
+  phone: 'Phone spotted. Put it away and the clock runs again.', sleepy: 'Open your eyes! Sleepy? Stand up for a moment.',
   youtube: 'YouTube is asking: is this video for study?',
 };
 
@@ -377,7 +377,7 @@ function blockTick(now, sample) {
     const from = sample.face ? sample : sample.body;
     store.doc.trace.rows.push([Math.round(block.elapsed), sample.face ? 'f' : from ? 'b' : '-', Math.round(from?.yaw ?? 0), Math.round(from?.pitch ?? 0), state,
       Math.round(sample.body?.yaw ?? 0), Math.round(sample.body?.pitch ?? 0), sample.faces,
-      ...['x', 'y', 'size'].map((k) => Math.round((sample[k] ?? 0) * 100))]);
+      ...['x', 'y', 'size', 'open'].map((k) => Math.round((sample[k] ?? 0) * 100)), Math.round(sample.headYaw ?? 0), Math.round(sample.headPitch ?? 0)]);
   }
   if (second % 2 === 0) sendLive(true);
   if (second % 10 === 0) { store.doc.draft = record(); save(); }
@@ -545,7 +545,7 @@ const STEPS = {
   screen: ['1 of 4: Look at your laptop screen', 'Sit the way you study. Press the button and read this text until you hear the sound, about 3 seconds.', 'I am looking at the screen'],
   book: ['2 of 4: Look at your book', 'Put the book where you keep it. Press the button, then read the book until you hear the sound. Do not look up before that.', 'Ready, 2 seconds to look down'],
   away: ['3 of 4: Now look away', 'Look where you look when you get distracted: the window, the door, the side of the room. Press the button and keep looking there until the sound.', 'Ready, 2 seconds to look away'],
-  check: ['4 of 4: Test the alarm', 'The box must stay on your own face. Do each thing below until it is ticked, then save. If one never gets its tick, do the set-up again.', 'Save'],
+  check: ['4 of 4: Test the alarm', 'The box must stay on your own face. Do each thing below until it is ticked, then save. Glasses or weak light can stop the last two. You can save without them.', 'Save'],
 };
 const UNCLEAR = {
   screen: 'I could not see your face clearly. Turn on a light in front of you, sit in the middle of the picture and try again.',
@@ -575,10 +575,12 @@ function calibrationTick(now, sample) {
     showLook(sample, NAMES[state], FOCUS.has(state));
     c.awayAt = FOCUS.has(state) ? null : c.awayAt ?? now;
     alarm.update(now, c.awayAt !== null && now - c.awayAt > 1500);
-    if (alarm.on) c.ticks.add('alarm');
-    c.steady = state === c.lastState ? c.steady + 1 : 1;    // about a second of the same answer
-    c.lastState = state;
+    const seen = c.read.byEyes ? 'eyes' : state;
+    c.steady = seen === c.lastSeen ? c.steady + 1 : 1;    // about a second of the same answer
+    c.lastSeen = seen;
     if (c.steady >= 4 && FOCUS.has(state)) c.ticks.add(state);
+    if (alarm.on && state !== 'sleepy') c.ticks.add('alarm');
+    if (alarm.on && c.steady >= 4 && (seen === 'eyes' || seen === 'sleepy')) c.ticks.add(seen);
     renderTicks();
     return;
   }
@@ -590,7 +592,7 @@ function calibrationTick(now, sample) {
   if (now - c.from < 3000) return;
   // Four looks a second for three seconds; trust a view that worked at least half the time.
   c.seen[c.step] = {
-    face: c.faces.length >= 6 ? middle(c.faces) : null,
+    face: c.faces.length >= 6 ? middle(c.faces, ['yaw', 'pitch', 'headYaw', 'headPitch', 'open']) : null,
     place: c.faces.length >= 6 ? middle(c.faces, ['x', 'y', 'size']) : null,
     body: c.bodies.length >= 6 ? middle(c.bodies) : null,
   };
@@ -613,7 +615,8 @@ function calibrationTick(now, sample) {
 function renderTicks() {
   const { ticks, seen, oneZone } = calibration;
   const jobs = [['screen', 'Look at your screen for a second'], ...(seen.book && !oneZone ? [['book', 'Look at your book for a second']] : []), ['alarm', 'Look away until the alarm rings']];
-  $('cal-list').replaceChildren(...jobs.map(([key, label]) => h('li', { class: ticks.has(key) ? 'done' : '' }, label)));
+  const extra = [['sleepy', 'Close your eyes until the alarm rings'], ['eyes', 'Keep your head still and look far to the side with only your eyes']];
+  $('cal-list').replaceChildren(...[...jobs, ...extra].map(([key, label]) => h('li', { class: ticks.has(key) ? 'done' : '' }, label)));
   $('cal-go').disabled = !jobs.every(([key]) => ticks.has(key));
 }
 

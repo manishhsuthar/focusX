@@ -65,7 +65,9 @@ It works with the default port, 4747.
 
 ## What it can and cannot see
 
-- It notices: looking away, leaving the desk, a phone in view, eyes closing at the laptop.
+- It notices: looking away with your head or only your eyes, closed eyes, leaving the desk, a phone in view.
+- Closed eyes over a book are harder to see, because reading lowers the eyelids too. There it waits longer, and it
+  may miss them.
 - It cannot notice: thinking about something else while looking at the page, or playing with a pen
   while looking at the book. That is why each block ends with "What pulled you away?" and
   "What do you remember?".
