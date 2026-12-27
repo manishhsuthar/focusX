@@ -321,7 +321,7 @@ function blockTick(now, sample) {
       ...['x', 'y', 'size'].map((k) => Math.round((sample[k] ?? 0) * 100))]);
   }
   if (second % 2 === 0) sendLive(true);
-  if (second % 20 === 0) { store.doc.draft = record(); save(); }
+  if (second % 10 === 0) { store.doc.draft = record(); save(); }
 }
 
 function paint(state) {
