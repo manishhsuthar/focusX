@@ -16,10 +16,11 @@ const FARTHEST_FACE = 1.6;        // in face heights
 const PERSON_MEMORY = 9;          // seconds a person sighting stays valid
 const FACE_LIMIT = 480;           // seconds without seeing the face before we ask
 
-// How far the eyes must close to count as shut, compared with your own eyes in the set-up.
-const SHUT = { screen: 0.5, book: 0.4, mixed: 0.7 };
-const SHUT_SEC = { screen: 0.75, book: 5 };   // a blink is shorter than this
-const READING_EYES = 0.18;        // reading with eyes less open than this looks the same as sleeping
+// Eyes that read a book look just as shut to a camera as eyes that sleep. Only the head tells them apart: it sinks
+// for a book. So shut eyes count only while the head stays up at the laptop.
+const SHUT = 0.5;                 // compared with your own open eyes in the set-up
+const SHUT_SEC = 1.25;            // a blink is shorter than this
+const SINK = { least: 3, most: 5, share: 0.3 };   // degrees the head may sink before it is a book
 
 export const DEFAULT_CALIBRATION = {
   version: CALIBRATION_VERSION,
@@ -56,6 +57,9 @@ export function headFromBody(points) {
   const [x, y, z] = ['x', 'y', 'z'].map((k) => nose[k] - (left[k] + right[k]) / 2);
   return { yaw: Math.atan2(x, -z) * DEG, pitch: -Math.atan2(y, Math.hypot(x, z)) * DEG };
 }
+
+/** What the set-up remembers of a face. */
+export const LOOK = ['yaw', 'pitch', 'headYaw', 'headPitch', 'open'];
 
 /** The middle value of each key. Unlike a mean, it ignores a stray glance during set-up. */
 export function middle(list, keys = ['yaw', 'pitch']) {
@@ -123,10 +127,33 @@ export function fit({ screen, book, away }) {
   return { calibration: c, oneZone: Math.hypot((c.book.yaw - c.screen.yaw) / RADIUS.yaw, (c.book.pitch - c.screen.pitch) / RADIUS.pitch) < 0.8 };
 }
 
+/**
+ * You were asked to read your book, but it looked like something else. Learns the book again from those looks.
+ * Returns { seen, calibration, oneZone }, or null when it is too much like looking away.
+ */
+export function relearnBook(seen, looks) {
+  const face = middle(looks, LOOK);
+  const gap = (a, b) => Math.hypot((a.yaw - b.yaw) / RADIUS.yaw, (a.pitch - b.pitch) / RADIUS.pitch);
+  if (face.pitch > seen.screen.face.pitch - 5) return null;             // a book is lower than the screen
+  if (seen.away?.face && seen.book.face && gap(face, seen.away.face) < gap(face, seen.book.face)) return null;
+  const next = { ...seen, book: { ...seen.book, face } };
+  const result = fit(next);
+  return result.problem ? null : { seen: next, ...result };
+}
+
+/**
+ * You were asked to read your book, and your eyes did go down, but not far enough to count as the book.
+ * Moves only the line between laptop and book, so it can never change what rings the alarm.
+ */
+export const splitFor = (alongs) => Math.max(0.12, [...alongs].sort((a, b) => a - b)[alongs.length >> 1] * 0.6);
+
 export function createAttention({ calibration = DEFAULT_CALIBRATION, level = 'normal', watchPhone = true } = {}) {
   const size = (LEVELS[level] ?? 1) * (calibration.reach ?? 1);
   const { mine, head: heads, eyes } = calibration;
-  const oneHead = Math.hypot((heads.book.yaw - heads.screen.yaw) / RADIUS.yaw, (heads.book.pitch - heads.screen.pitch) / RADIUS.pitch) < 0.5;
+  const drop = heads.screen.pitch - heads.book.pitch;
+  const sink = Math.max(SINK.least, Math.min(SINK.most, drop * SINK.share));
+  // Someone who reads with only the eyes, head still, would set off the alarm at every page.
+  const knowsShut = drop >= 6 || eyes.book >= eyes.screen * 0.75;
   const isMe = ({ x, y, size }) => !mine || (size >= mine.size * SMALLEST_FACE && Math.hypot(x - mine.x, y - mine.y) <= mine.size * FARTHEST_FACE);
   let pose = null;            // smoothed
   let faceAt = -Infinity;
@@ -134,14 +161,10 @@ export function createAttention({ calibration = DEFAULT_CALIBRATION, level = 'no
   let phoneHits = 0;
   let shutSince = null;
   let last = 'screen';        // the last answer given with open eyes
+  let height = heads.screen.pitch;   // how high you hold your head at the laptop right now
 
-  /** Reading lowers the eyelids too, so what counts as shut depends on where the head points. */
-  function shutRule(head) {
-    if (oneHead) return [Math.min(eyes.screen * SHUT.screen, eyes.book * SHUT.mixed), SHUT_SEC.screen];
-    if (locate(head, heads).along <= 0.5) return [eyes.screen * SHUT.screen, SHUT_SEC.screen];
-    const clear = eyes.book >= READING_EYES && head.pitch >= heads.book.pitch - 5;
-    return [clear ? eyes.book * SHUT.book : 0, SHUT_SEC.book];
-  }
+  const isShut = (open, head) => knowsShut && open < eyes.screen * SHUT * (shutSince === null ? 1 : 1.25)
+    && height - head.pitch <= sink && locate(head, heads).along <= SINK.share;
 
   /**
    * sample: { t (sec), face, yaw, pitch, headYaw, headPitch, open, x, y, size, body, objects }
@@ -159,13 +182,12 @@ export function createAttention({ calibration = DEFAULT_CALIBRATION, level = 'no
     if (sample.face && isMe(sample)) {
       const head = { yaw: sample.headYaw ?? sample.yaw, pitch: sample.headPitch ?? sample.pitch };
       const headOff = locate(head, heads, size).off > 1;
-      const [line, hold] = shutRule(head);
-      if ((sample.open ?? 1) < line * (shutSince === null ? 1 : 1.25)) {
+      if (isShut(sample.open ?? 1, head)) {
         // Shut eyes seem to look down, which would pass for a book. So only the head counts here.
         personAt = faceAt = t;
         shutSince ??= t;
         if (headOff) return 'away';
-        return t - shutSince >= hold ? 'sleepy' : last;
+        return t - shutSince >= SHUT_SEC ? 'sleepy' : last;
       }
       shutSince = null;
       pose = !pose || t - faceAt > 1.5
@@ -174,7 +196,10 @@ export function createAttention({ calibration = DEFAULT_CALIBRATION, level = 'no
       personAt = faceAt = t;
       const spot = locate(pose, calibration, size);
       read.byEyes = spot.off > 1 && !headOff;
-      last = spot.off > 1 ? 'away' : spot.along > 0.5 ? 'book' : 'screen';
+      read.along = spot.along;
+      last = spot.off > 1 ? 'away' : spot.along > (calibration.split ?? 0.5) ? 'book' : 'screen';
+      // Learn your posture only from wide open eyes, never from eyes already on their way down to a book.
+      if (last === 'screen' && (sample.open ?? 1) > eyes.screen * 0.75) height += (head.pitch - height) * 0.2;
       return last;
     }
 
@@ -189,5 +214,6 @@ export function createAttention({ calibration = DEFAULT_CALIBRATION, level = 'no
     }
     return t - personAt > PERSON_MEMORY ? 'gone' : 'away';
   }
+  read.knowsShut = knowsShut;
   return read;
 }
