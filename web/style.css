@@ -186,7 +186,9 @@ dialog::backdrop { background: #0c1020aa; }
 .cal-text { display: grid; gap: 12px; }
 .ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ticks li::before { content: "○"; display: inline-block; width: 1.5em; color: var(--soft); }
-.ticks li.done { font-weight: 600; }
+.ticks li.done { color: var(--soft); }
+.ticks li.now { font-weight: 650; }
+.ticks li.now::before { content: "▸"; color: var(--ink); }
 .ticks li.done::before { content: "✓"; color: var(--s3); }
 
 @media (max-width: 760px) {

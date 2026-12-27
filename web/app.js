@@ -1,6 +1,6 @@
 import { $, h, choices, clockTime, countdown, duration, ribbon } from './dom.js';
 import { Camera } from './camera.js';
-import { createAttention, middle, fit, CALIBRATION_VERSION, DEFAULT_CALIBRATION } from './attention.js';
+import { CALIBRATION_VERSION, DEFAULT_CALIBRATION, LOOK, createAttention, fit, middle, relearnBook, splitFor } from './attention.js';
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
 import { Hoot } from './hoot.js';
@@ -87,7 +87,7 @@ async function loadLog() {
   store.doc = {
     rev: body.rev ?? 0, subjects: body.subjects ?? [], blocks: body.blocks ?? [], breaks: body.breaks ?? [],
     thoughts: body.thoughts ?? [], calibration: body.calibration?.version === CALIBRATION_VERSION ? body.calibration : null,
-    settings: { ...DEFAULTS, ...body.settings }, trace: body.trace ?? null,
+    settings: { ...DEFAULTS, ...body.settings }, trace: body.trace ?? null, lastTest: body.lastTest ?? null,
   };
   if (body.draft) {             // the browser closed in the middle of a block
     if (body.draft.focusedSec >= 30) store.doc.blocks.push(body.draft);
@@ -545,16 +545,19 @@ const STEPS = {
   screen: ['1 of 4: Look at your laptop screen', 'Sit the way you study. Press the button and read this text until you hear the sound, about 3 seconds.', 'I am looking at the screen'],
   book: ['2 of 4: Look at your book', 'Put the book where you keep it. Press the button, then read the book until you hear the sound. Do not look up before that.', 'Ready, 2 seconds to look down'],
   away: ['3 of 4: Now look away', 'Look where you look when you get distracted: the window, the door, the side of the room. Press the button and keep looking there until the sound.', 'Ready, 2 seconds to look away'],
-  check: ['4 of 4: Test the alarm', 'The box must stay on your own face. Do each thing below until it is ticked, then save. Glasses or weak light can stop the last two. You can save without them.', 'Save'],
+  check: ['4 of 4: Test the alarm', 'The box must stay on your own face. Do the marked line. A sound tells you when it worked, then the next line is marked. Eyes closed and eyes only can fail with glasses or weak light. You can save without them.', 'Save'],
 };
 const UNCLEAR = {
   screen: 'I could not see your face clearly. Turn on a light in front of you, sit in the middle of the picture and try again.',
   book: 'I could not see you while you looked down. Tilt the laptop screen back a little, or move the laptop farther away, so your head and shoulders are in the picture. Then try again.',
+  book2: 'I lose your face when you look at the book. Tilt the laptop screen back a little or move the laptop farther away. Then press Do it again.',
+  book4: 'I still see you looking at the screen. Bend your head down to your book and read a few lines, until you hear the sound.',
+  book3: 'Your book looks almost the same to me as the place where you look away. Press Do it again, and in step 3 look farther to the side.',
   away: 'That looked almost the same as your screen or book. Check that the green box is on your own face, not on something behind you. Then turn your head the way you really do when you drift, and try again.',
 };
 
 function setStep(step) {
-  Object.assign(calibration, { step, faces: [], bodies: [], from: null, awayAt: null, ticks: new Set() });
+  Object.assign(calibration, { step, faces: [], bodies: [], from: null, awayAt: null, ticks: new Set(), missed: [], atScreen: 0, rows: [] });
   $('cal-list').hidden = step !== 'check';
   const [title, text, button] = STEPS[step];
   $('cal-title').textContent = title;
@@ -571,17 +574,7 @@ function calibrationTick(now, sample) {
   const c = calibration;
   if (!sample || sample.stopped) return;
   if (c.step === 'check') {
-    const state = c.read(sample);
-    showLook(sample, NAMES[state], FOCUS.has(state));
-    c.awayAt = FOCUS.has(state) ? null : c.awayAt ?? now;
-    alarm.update(now, c.awayAt !== null && now - c.awayAt > 1500);
-    const seen = c.read.byEyes ? 'eyes' : state;
-    c.steady = seen === c.lastSeen ? c.steady + 1 : 1;    // about a second of the same answer
-    c.lastSeen = seen;
-    if (c.steady >= 4 && FOCUS.has(state)) c.ticks.add(state);
-    if (alarm.on && state !== 'sleepy') c.ticks.add('alarm');
-    if (alarm.on && c.steady >= 4 && (seen === 'eyes' || seen === 'sleepy')) c.ticks.add(seen);
-    renderTicks();
+    checkTick(c, now, sample);
     return;
   }
   showLook(sample, sample.faces > 1 ? `I see ${sample.faces} faces. The box must be on yours`
@@ -592,7 +585,7 @@ function calibrationTick(now, sample) {
   if (now - c.from < 3000) return;
   // Four looks a second for three seconds; trust a view that worked at least half the time.
   c.seen[c.step] = {
-    face: c.faces.length >= 6 ? middle(c.faces, ['yaw', 'pitch', 'headYaw', 'headPitch', 'open']) : null,
+    face: c.faces.length >= 6 ? middle(c.faces, LOOK) : null,
     place: c.faces.length >= 6 ? middle(c.faces, ['x', 'y', 'size']) : null,
     body: c.bodies.length >= 6 ? middle(c.bodies) : null,
   };
@@ -612,18 +605,79 @@ function calibrationTick(now, sample) {
   if (c.step === 'check') { c.read = newReader({ calibration: result }); renderTicks(); }
 }
 
+/** The things to try in step 4, in order: [key, text, needed]. */
+function tasks({ seen, oneZone, read }) {
+  return [
+    ['screen', 'Look at your screen for a second', true],
+    ...(seen.book && !oneZone ? [['book', 'Look at your book until the sound', true]] : []),
+    ['alarm', 'Look away until the alarm rings', true],
+    ...(read.knowsShut ? [['sleepy', 'Head up, close your eyes until the alarm rings']] : []),
+    ['eyes', 'Head still, look far to the side with only your eyes'],
+  ];
+}
+
+function checkTick(c, now, sample) {
+  const state = c.read(sample);
+  const work = FOCUS.has(state);
+  const task = tasks(c).find(([key]) => !c.ticks.has(key))?.[0];
+  const asked = task === 'screen' || task === 'book';          // you were told to look at your work, so never ring
+  showLook(sample, NAMES[state], work);
+  c.awayAt = work || asked ? null : c.awayAt ?? now;
+  alarm.update(now, c.awayAt !== null && now - c.awayAt > 1500);
+  const seen = c.read.byEyes ? 'eyes' : state;
+  c.steady = seen === c.lastSeen ? c.steady + 1 : 1;           // about a second of the same answer
+  c.lastSeen = seen;
+  const tick = (key) => {
+    if (c.ticks.has(key)) return;
+    c.ticks.add(key);
+    if (work) chime([660, 880], 0.15);
+  };
+  if (c.steady >= 4 && work) tick(state);
+  if (alarm.on && state !== 'sleepy') tick('alarm');
+  if (alarm.on && c.steady >= 4 && (seen === 'eyes' || seen === 'sleepy')) tick(seen);
+  c.rows = [...c.rows.slice(-239), [task ?? 'done', state, ...LOOK.map((k) => Math.round((sample[k] ?? 0) * 100) / 100)]];
+
+  if (task === 'book') learnBook(c, state, sample);
+  renderTicks();
+}
+
+/** Step 4 asks for the book, so here we know the right answer. Two seconds of a wrong one means the set-up needs a correction. */
+function learnBook(c, state, sample) {
+  const low = state === 'screen' && c.read.along >= 0.2 && sample.pitch <= c.seen.screen.face.pitch - 6;
+  const wrong = low || !FOCUS.has(state);
+  c.missed = wrong ? [...c.missed, { ...sample, low, along: c.read.along }] : [];
+  c.atScreen = wrong ? 0 : c.atScreen + 1;
+  if (c.atScreen === 40) $('cal-text').textContent = UNCLEAR.book4;
+  if (c.missed.length !== 8) return;
+  const lows = c.missed.filter((s) => s.low);
+  if (lows.length >= 4) {
+    c.result = { ...c.result, split: splitFor(lows.map((s) => s.along)) };
+    c.read = newReader({ calibration: c.result });
+    c.missed = [];
+  } else {
+    const looks = c.missed.filter((s) => s.face);
+    const better = looks.length >= 5 ? relearnBook(c.seen, looks) : null;
+    if (better) {
+      Object.assign(c, { seen: better.seen, result: better.calibration, oneZone: better.oneZone, read: newReader({ calibration: better.calibration }) });
+      c.missed = [];
+    } else $('cal-text').textContent = UNCLEAR[looks.length >= 5 ? 'book3' : 'book2'];
+  }
+}
+
 function renderTicks() {
-  const { ticks, seen, oneZone } = calibration;
-  const jobs = [['screen', 'Look at your screen for a second'], ...(seen.book && !oneZone ? [['book', 'Look at your book for a second']] : []), ['alarm', 'Look away until the alarm rings']];
-  const extra = [['sleepy', 'Close your eyes until the alarm rings'], ['eyes', 'Keep your head still and look far to the side with only your eyes']];
-  $('cal-list').replaceChildren(...[...jobs, ...extra].map(([key, label]) => h('li', { class: ticks.has(key) ? 'done' : '' }, label)));
-  $('cal-go').disabled = !jobs.every(([key]) => ticks.has(key));
+  const { ticks } = calibration;
+  const list = tasks(calibration);
+  const now = list.find(([key]) => !ticks.has(key))?.[0];
+  $('cal-list').replaceChildren(...list.map(([key, text]) => h('li', { class: ticks.has(key) ? 'done' : key === now ? 'now' : '' }, text)));
+  $('cal-go').disabled = !list.every(([key, , needed]) => !needed || ticks.has(key));
 }
 
 function closeCalibration(saved) {
   if (!calibration) return;
-  const { done, wasOff, result } = calibration;
-  if (saved) { store.doc.calibration = { ...result, at: Date.now() }; save(); }
+  const { done, wasOff, result, seen, rows } = calibration;
+  if (saved) store.doc.calibration = { ...result, at: Date.now() };
+  if (rows?.length) store.doc.lastTest = { at: Date.now(), saved: !!saved, seen, rows };   // angles only, to see what went wrong
+  if (saved || rows?.length) save();
   calibration = null;
   alarm.update(0, false);
   closeView();
