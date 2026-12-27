@@ -1,0 +1,68 @@
+# focusX
+
+A study clock that only runs while you are really studying. Your webcam checks if you are
+looking at your laptop or your book. Look away for 4 seconds and the clock stops, the page turns red and an
+alarm repeats until you look back.
+
+## Start
+
+```
+python3 server.py
+```
+
+It opens http://127.0.0.1:4747 in your browser (Chrome or Brave work best). Nothing to install.
+Stop it with Ctrl+C.
+
+1. Add a subject and its exam date.
+2. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
+   Then you test the alarm (about 40 seconds in total).
+3. Study. When the block is done, write what you remember, then take the break.
+
+Do the camera set-up again (Subjects and settings) when you move your laptop, book or chair.
+
+## Keys during a block
+
+| Key | What it does |
+|---|---|
+| W | Washroom. Pauses the clock and starts again by itself when you sit back down |
+| P | Park a thought: write it down now, see it again in the break |
+| H | Hide the numbers if watching the clock distracts you |
+
+## YouTube guard (optional)
+
+The camera cannot tell a lecture from a random video: both look like "eyes on laptop".
+This small extension asks "Is this video for Physics?" whenever you open a video during a block.
+It also closes Shorts and hides suggestions. Outside a block it does nothing.
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `extension` folder in this project.
+3. Reload any YouTube tab that is already open.
+
+It works with the default port, 4747.
+
+## What it can and cannot see
+
+- It notices: looking away, leaving the desk, a phone in view, eyes closing at the laptop.
+- It cannot notice: thinking about something else while looking at the page, or playing with a pen
+  while looking at the book. That is why each block ends with "What pulled you away?" and
+  "What do you remember?".
+- With your head low over a book it may lose your face. It then checks if your head points down at
+  the book, and asks to see your face again after 8 minutes.
+- Looking down at something next to the book, or in your lap, looks the same as reading.
+
+## Privacy
+
+Video is checked on this computer, a few pictures a second, and is never saved or sent. The page is
+not allowed to connect to anything except this local server. The face-tracking library (Google
+MediaPipe) tries to send usage statistics, and that rule blocks it.
+
+Your log is `data/focusx.json`, with one backup per day beside it. It also keeps the head angles (numbers
+only) of your latest block, to help tune the tracker if it gets you wrong.
+
+## For developers
+
+- `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
+  None of them touch the browser, so `npm test` covers them without a camera.
+- `web/vision-worker.js` runs MediaPipe in a worker so tracking keeps its speed in a background tab.
+- `web/vendor/` holds MediaPipe tasks-vision 1.5.0 (Apache 2.0) and Google's face landmarker, pose
+  landmarker and EfficientDet-Lite0 models, so the app works offline.
