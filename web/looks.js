@@ -1,22 +1,27 @@
 // What Hoot wears, and what the day does to him. Pure logic: hoot.js draws it, wardrobe.js lets you choose.
 import { daysUntil } from './stats.js';
 
+/** Colours of the coat. "natural" is the character's own, and "hue-0" to "hue-360" are mixed with the slider. */
+export const COLOURS = { blue: '#5468bd', brown: '#9a6b43', green: '#3f9a76', pink: '#d9719f', snow: '#d3dcec', purple: '#8562c4', orange: '#e08a3c', red: '#c64d52', night: '#3a4260' };
+
 export const WARDROBE = {
-  colour: { name: 'Feathers', items: { blue: 'Blue', brown: 'Brown', green: 'Green', pink: 'Pink', snow: 'Snowy' } },
+  colour: { name: 'Colour', items: { natural: 'Natural', blue: 'Blue', brown: 'Brown', green: 'Green', pink: 'Pink', snow: 'Snowy', purple: 'Purple', orange: 'Orange', red: 'Red', night: 'Night' } },
   head: {
-    name: 'On his head',
+    name: 'On the head',
     items: {
       auto: 'By the day', none: 'Nothing', cap: 'Cap', beanie: 'Beanie', grad: 'Graduation cap', headphones: 'Headphones', crown: 'Crown', santa: 'Santa hat', party: 'Party hat', nightcap: 'Nightcap',
     },
   },
   eyes: { name: 'Glasses', items: { none: 'None', round: 'Round', square: 'Square', sun: 'Sunglasses' } },
-  neck: { name: 'Around his neck', items: { auto: 'By the day', none: 'Nothing', scarf: 'Red scarf', striped: 'Striped scarf', bow: 'Bow tie' } },
+  neck: { name: 'Around the neck', items: { auto: 'By the day', none: 'Nothing', scarf: 'Red scarf', striped: 'Striped scarf', bow: 'Bow tie' } },
 };
-export const OUTFIT = { colour: 'blue', head: 'auto', eyes: 'none', neck: 'auto' };
+export const OUTFIT = { colour: 'natural', head: 'auto', eyes: 'none', neck: 'auto' };
+
+const isHue = (colour) => /^hue-\d{1,3}$/.test(colour) && Number(colour.slice(4)) <= 360;
 
 /** Your choices, with anything missing or unknown put back to normal. */
 export const outfitFrom = (saved) => Object.fromEntries(Object.entries(OUTFIT)
-  .map(([slot, usual]) => [slot, Object.hasOwn(WARDROBE[slot].items, saved?.[slot]) ? saved[slot] : usual]));
+  .map(([slot, usual]) => [slot, Object.hasOwn(WARDROBE[slot].items, saved?.[slot]) || (slot === 'colour' && isHue(saved?.colour)) ? saved[slot] : usual]));
 
 export function partOfDay(now) {
   const hour = new Date(now).getHours();

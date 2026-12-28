@@ -1,4 +1,4 @@
-.hoot { --dx: 0px; --dy: 0px; --fur: #5468bd; --fur-dark: #3f519f; --paw: #8ea2ee; --paw-line: #2c3a78; position: fixed; right: 18px; bottom: 10px; z-index: 5; width: 150px; display: grid; justify-items: center; pointer-events: none; color: var(--ink); }
+.hoot { --dx: 0px; --dy: 0px; --fur: #5468bd; --fur-dark: color-mix(in oklab, var(--fur) 76%, #10163a); --paw: color-mix(in oklab, var(--fur) 58%, #fff); --paw-line: color-mix(in oklab, var(--fur) 52%, #10163a); --lid: var(--fur); position: fixed; right: 18px; bottom: 10px; z-index: 5; width: 150px; display: grid; justify-items: center; pointer-events: none; color: var(--ink); }
 .hoot > *, .hoot .under > * { pointer-events: auto; }
 .hoot .owl { border: 0; background: none; padding: 0; width: 100%; border-radius: 24px; }
 .hoot svg { display: block; width: 100%; overflow: visible; }
@@ -11,13 +11,14 @@
 .hoot .pop-time { display: none; }
 @keyframes pop { from { transform: scale(0.7); opacity: 0; } }
 
-/* Colours stay the same in light and dark: it is the same bird. */
-.hoot[data-colour="brown"] { --fur: #9a6b43; --fur-dark: #774e2d; --paw: #cfa078; --paw-line: #573819; }
-.hoot[data-colour="green"] { --fur: #3f9a76; --fur-dark: #2c7759; --paw: #86cfae; --paw-line: #1d5540; }
-.hoot[data-colour="pink"] { --fur: #d9719f; --fur-dark: #b5517f; --paw: #f2a9c8; --paw-line: #8a3a5e; }
-.hoot[data-colour="snow"] { --fur: #d3dcec; --fur-dark: #aab8d2; --paw: #eef2fa; --paw-line: #7f8dab; }
-.hoot .body, .hoot .lid { fill: var(--fur); }
-.hoot .dark, .hoot .wing { fill: var(--fur-dark); }
+/* Colours stay the same in light and dark: it is the same friend. dress() in hoot.js sets --fur. */
+.hoot .body, .hoot .fur { fill: var(--fur); } .hoot .lid { fill: var(--lid); }
+.hoot .dark, .hoot .wing, .hoot .patch { fill: var(--fur-dark); } .hoot .patch { opacity: 0.5; }
+.hoot .paw { fill: var(--paw); } .hoot .inner, .hoot .pink-fill { fill: #f0a3b6; } .hoot .pink-fill { fill: #e2748f; }
+.hoot :is(.lip, .whisker, .stripe, .tail, .wire, .grille) { fill: none; stroke-linecap: round; stroke: #141a2e; stroke-width: 3.5; }
+.hoot .whisker { stroke-width: 2; opacity: 0.55; } .hoot .stripe, .hoot .tail { stroke: var(--fur-dark); } .hoot .stripe { stroke-width: 6; } .hoot .tail { stroke-width: 16; }
+.hoot .wire { stroke: #5b6b80; stroke-width: 5; } .hoot .lamp { fill: #ff5d5d; } .hoot .rivet { fill: #5b6b80; } .hoot .grille { stroke: #dfe8f3; stroke-width: 4; }
+.hoot.hatted .antenna { display: none; }
 .hoot .hand rect { fill: var(--paw); stroke: var(--paw-line); stroke-width: 2; }
 .hoot .white { fill: #fff; }
 .hoot .ink { fill: #141a2e; }
@@ -93,6 +94,8 @@
 .hoot[data-mood="party"] .bird { animation: hop 0.5s ease-in-out infinite alternate; }
 .hoot[data-mood="party"] .wing.left { transform: rotate(110deg); } .hoot[data-mood="party"] .wing.right { transform: rotate(-110deg); }
 @keyframes hop { to { transform: translateY(-14px); } }
+
+.hoot:is([data-mood="smile"], [data-mood="thumbs"], [data-mood="victory"], [data-mood="love"], [data-mood="wave"], [data-mood="bump"], [data-mood="party"], [data-mood="wink"], [data-mood="dizzy"]) .lip { display: none; }
 
 /* Other answers */
 .hoot[data-mood="wink"] .eye.right .lid { transform: none; animation: none; }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OUTFIT, WARDROBE, greeting, holiday, isLate, lookFor, nextExam, outfitFrom, partOfDay } from '../web/looks.js';
+import { COLOURS, OUTFIT, WARDROBE, greeting, holiday, isLate, lookFor, nextExam, outfitFrom, partOfDay } from '../web/looks.js';
 
 const at = (month, day, hour, minute = 0) => new Date(2026, month - 1, day, hour, minute).getTime();
 
@@ -33,6 +33,7 @@ test('exam day has its own hat, and he sleeps in a nightcap', () => {
 test('broken or old saved outfits are repaired', () => {
   assert.deepEqual(outfitFrom(undefined), OUTFIT);
   assert.deepEqual(outfitFrom({ colour: 'plaid', head: 'crown', eyes: 'toString' }), { ...OUTFIT, head: 'crown' });
+  assert.deepEqual(['hue-0', 'hue-360', 'hue-361', 'hue-x'].map((colour) => outfitFrom({ colour }).colour), ['hue-0', 'hue-360', 'natural', 'natural']);
 });
 
 test('the greeting knows the hour and the next exam', () => {
@@ -50,11 +51,10 @@ test('the greeting knows the hour and the next exam', () => {
 
 test('everything in the wardrobe is drawn', () => {
   const art = readFileSync(new URL('../web/hoot.js', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../web/hoot.css', import.meta.url), 'utf8');
   for (const [slot, { items }] of Object.entries(WARDROBE)) {
     for (const item of Object.keys(items)) {
       if (item === 'auto' || item === 'none') continue;
-      if (slot === 'colour') assert.ok(item === 'blue' || css.includes(`[data-colour="${item}"]`), item);
+      if (slot === 'colour') assert.ok(item === 'natural' || COLOURS[item], item);
       else assert.ok(art.includes(`wear('${slot}', '${item}'`), `${slot} ${item}`);
     }
   }

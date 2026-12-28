@@ -1,5 +1,8 @@
-// Hoot, the owl who studies with you. This file only draws; reactions.js and app.js decide the mood, looks.js the clothes.
+// Hoot, or whoever you chose to study with. This file draws moods and clothes, friends.js the characters.
+// reactions.js and app.js decide the mood, looks.js what he wears.
 import { h, svg } from './dom.js';
+import { FRIENDS, body } from './friends.js';
+import { COLOURS } from './looks.js';
 
 const SAY = {
   thumbs: ['Good job!', 'You got this!', 'Yes! Keep going.'], victory: ['Exam, we are coming!', 'Winning!'], love: ['Love it!'], wave: ['Hi!', 'Hello there!'],
@@ -58,7 +61,14 @@ const clothes = {
 
 /** Puts a look from looks.js on the drawing inside el. */
 export function dress(el, look) {
+  const kind = look.kind ?? 'owl';
+  if (el.querySelector('svg').dataset.kind !== kind) el.querySelector('svg').replaceWith(draw(kind));
+  const { fur, dark, lid } = FRIENDS[kind];
+  const own = look.colour.match(/^hue-(\d+)$/);
+  const paint = { fur: own ? `oklch(0.63 0.13 ${own[1]})` : COLOURS[look.colour] ?? fur, 'fur-dark': dark, lid };
+  for (const [name, value] of Object.entries(paint)) if (value) el.style.setProperty(`--${name}`, value); else el.style.removeProperty(`--${name}`);
   el.dataset.colour = look.colour;
+  el.dataset.size = look.size ?? 'normal';
   el.classList.toggle('hatted', !['none', 'headphones'].includes(look.head));
   for (const part of el.querySelectorAll('[data-wear]')) {
     const [slot, item] = part.dataset.wear.split(':');
@@ -66,14 +76,20 @@ export function dress(el, look) {
   }
 }
 
+const parts = (list) => [list].flat(3).filter(Boolean);
+
 /** Dizzy eyes: three turns from the middle outwards. */
 const spiral = (x, y) => `M${Array.from({ length: 40 }, (_, i) => `${(x + Math.cos(i / 2.1) * i * 0.62).toFixed(1)} ${(y + Math.sin(i / 2.1) * i * 0.62).toFixed(1)}`).join('L')}`;
 
-export function draw() {
+let drawn = 0;
+
+export function draw(kind = 'owl') {
+  const { back, face, nose } = FRIENDS[kind];
+  const id = `eye${drawn++}`;      // several drawings can be on one page
   // The lid is a sheet that slides down inside the eye, so a closed eye is fully closed.
   const eye = (x, side) => svg('g', { class: `eye ${side}` },
-    svg('clipPath', { id: `hoot-eye-${side}` }, svg('circle', { cx: x, cy: 84, r: 29.5 })),
-    svg('g', { 'clip-path': `url(#hoot-eye-${side})` },
+    svg('clipPath', { id: `${id}-${side}` }, svg('circle', { cx: x, cy: 84, r: 29.5 })),
+    svg('g', { 'clip-path': `url(#${id}-${side})` },
       svg('circle', { cx: x, cy: 84, r: 29, class: 'white' }),
       svg('g', { class: 'pupil' }, svg('circle', { cx: x, cy: 84, r: 14, class: 'ink' }), svg('circle', { cx: x + 5, cy: 78, r: 4.5, class: 'white' })),
       svg('path', { class: 'spiral', d: spiral(x, 84), style: `transform-origin:${x}px 84px` }),
@@ -81,19 +97,17 @@ export function draw() {
     svg('path', { class: 'joy', d: `M${x - 16} 90q16 -20 32 0` }),
     svg('path', { class: 'shut', d: `M${x - 17} 84q17 15 34 0` }));
   const wing = (side, d) => svg('path', { class: `wing ${side}`, d });
-  return svg('svg', { viewBox: '-14 -12 238 232', 'aria-hidden': 'true' },
+  return svg('svg', { viewBox: '-14 -12 238 232', 'aria-hidden': 'true', 'data-kind': kind },
     clothes.sky(), wear('snow', 'on', [[2, 0], [38, 1.7], [82, 3.1], [124, 0.8], [166, 2.4], [206, 1.2]].map(([x, wait]) => svg('circle', { class: 'flake', cx: x, cy: 0, r: 4, style: `animation-delay:-${wait}s` }))),
     svg('g', { class: 'bird' },
-      svg('path', { class: 'beak-fill', d: 'M76 196h18v9h-18zM106 196h18v9h-18z' }),
-      svg('path', { class: 'dark', d: 'M50 56L36 12L88 36zM150 56L164 12L112 36z' }),
-      svg('path', { class: 'body', d: 'M100 28C150 28 174 72 174 122C174 174 142 200 100 200C58 200 26 174 26 122C26 72 50 28 100 28Z' }),
+      parts(back()), body(kind),
       svg('path', { class: 'page', d: 'M100 112C130 112 146 130 146 152C146 178 126 192 100 192C74 192 54 178 54 152C54 130 70 112 100 112Z' }),
       svg('path', { class: 'rules', d: 'M60 140h81M57 155h86M61 170h78' }), svg('path', { class: 'margin-rule', d: 'M74 121v62' }),
-      clothes.neck(), eye(69, 'left'), eye(131, 'right'), clothes.eyes(), clothes.head(),
+      parts(face?.()), clothes.neck(), eye(69, 'left'), eye(131, 'right'), clothes.eyes(), clothes.head(),
       svg('path', { class: 'brow left', d: 'M46 52L88 58' }), svg('path', { class: 'brow right', d: 'M154 52L112 58' }),
       svg('ellipse', { class: 'cheek', cx: 44, cy: 114, rx: 10, ry: 6 }), svg('ellipse', { class: 'cheek', cx: 156, cy: 114, rx: 10, ry: 6 }),
       svg('path', { class: 'mouth', d: 'M90 108h20q0 24 -10 24t-10 -24z' }),
-      svg('path', { class: 'beak-fill', d: 'M88 98q12 -9 24 0q-3 14 -12 20q-9 -6 -12 -20z' }),
+      parts(nose()),
       svg('path', { class: 'grin', d: 'M82 121q18 15 36 0' }), svg('path', { class: 'woozy', d: 'M79 125q7 -9 14 0t14 0t14 0' }),
       svg('g', { class: 'prop book' }, svg('path', { class: 'cover', d: 'M46 140h108v46q-32 -4 -54 8q-22 -12 -54 -8z' }), svg('path', { class: 'leaf', d: 'M52 137q26 -6 48 7v40q-22 -13 -48 -7zM148 137q-26 -6 -48 7v40q22 -13 48 -7z' })),
       svg('g', { class: 'prop cup' }, svg('path', { class: 'cover', d: 'M82 152h36v30q0 8 -8 8h-20q-8 0 -8 -8zM118 158h7q8 0 8 9t-8 9h-7v-5h5q4 0 4 -4t-4 -4h-5z' }), svg('path', { class: 'steam', d: 'M92 146q-5 -6 0 -12M106 146q-5 -6 0 -12' })),
