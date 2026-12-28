@@ -1,4 +1,5 @@
-// focusX as a desktop app. Two windows: a full one that stays hidden and does the work, and Hoot, who floats on top.
+// focusX as a desktop app. A full window stays hidden and does the work, Hoot floats on top in a small one, and while you
+// throw him around he is drawn in a third: the sky, as big as the screen, see-through, and clicks go straight through it.
 import { BrowserWindow, Menu, app, dialog, ipcMain, powerSaveBlocker, screen, session } from 'electron';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,10 +15,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let full = null;
 let owl = null;
+let sky = null;
 let state = null;                // what the page last told us
 let anchor = null;               // the corner of Hoot that stays in place: { x, y, side, vert }
 let size = { w: 170, h: 170 };
-let dragFrom = null;
+let flight = null;               // while Hoot is in the air: how much room he needs around his centre of mass
 let quitting = false;
 let awake = null;
 
@@ -68,15 +70,25 @@ function place() {
   owl.webContents.send('place', { side, vert, room: vert === 'bottom' ? anchor.y - area.y : area.y + area.height - anchor.y });
 }
 
-/** After a drag: grow towards the middle of the screen from now on, so the panel always has room. */
-function settle() {
-  const b = owl.getBounds();
-  const area = screen.getDisplayMatching(b).workArea;
-  const side = b.x + b.width / 2 > area.x + area.width / 2 ? 'right' : 'left';
-  const vert = b.y + b.height / 2 > area.y + area.height / 2 ? 'bottom' : 'top';
-  anchor = { x: side === 'right' ? b.x + b.width : b.x, y: vert === 'bottom' ? b.y + b.height : b.y, side, vert };
+/** He landed with his centre of mass at x, y. From here the window grows towards the middle, so the panel always has room. */
+function settle({ x, y }) {
+  const area = screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) }).workArea;
+  const side = x > area.x + area.width / 2 ? 'right' : 'left';
+  const vert = y > area.y + area.height / 2 ? 'bottom' : 'top';
+  anchor = {
+    x: Math.round(side === 'right' ? x + flight.right : x - flight.left), y: Math.round(vert === 'bottom' ? y + flight.bottom : y - flight.top), side, vert,
+  };
   place();
   writeFileSync(memory(), JSON.stringify(anchor));
+}
+
+/** Where he may fly on the screen nearest to this point, and where his centre of mass may come to rest. */
+function limits(point) {
+  const { x, y, width, height } = screen.getDisplayNearestPoint({ x: Math.round(point.x), y: Math.round(point.y) }).workArea;
+  return {
+    area: { left: x, right: x + width, top: y },
+    room: { left: x + flight.left, right: x + width - flight.right, top: y + flight.top, bottom: y + height - flight.bottom },
+  };
 }
 
 /* ---------- windows ---------- */
@@ -111,6 +123,27 @@ function makeOwl() {
   owl.on('close', (e) => { if (!quitting) e.preventDefault(); });
   owl.loadURL(`${SITE}/widget.html`);
 }
+
+function makeSky() {
+  sky = new BrowserWindow({
+    width: 400, height: 300, show: false, title: 'Hoot in the air', webPreferences: web,
+    frame: false, transparent: true, hasShadow: false, resizable: false, focusable: false, alwaysOnTop: true, skipTaskbar: true, type: 'toolbar',
+  });
+  sky.setIgnoreMouseEvents(true);
+  sky.on('close', (e) => { if (!quitting) e.preventDefault(); });
+  sky.loadURL(`${SITE}/sky.html`);
+}
+
+/** The sky covers all your screens, so he can be carried from one to the other. */
+function openSky() {
+  const areas = screen.getAllDisplays().map((d) => d.workArea);
+  const x = Math.min(...areas.map((a) => a.x));
+  const y = Math.min(...areas.map((a) => a.y));
+  sky.setBounds({ x, y, width: Math.max(...areas.map((a) => a.x + a.width)) - x, height: Math.max(...areas.map((a) => a.y + a.height)) - y });
+  sky.showInactive();
+}
+
+const closeSky = () => setTimeout(() => { if (!flight) sky.hide(); }, 200);
 
 function showFull(page) {
   if (page) full.webContents.send('command', { name: 'page', value: page });
@@ -157,12 +190,27 @@ on('ready', () => owl, () => {
 });
 on('size', () => owl, ({ w, h }) => {
   size = { w: clamp(Math.ceil(w), 60, 900), h: clamp(Math.ceil(h), 60, 1600) };
-  if (!dragFrom) place();
+  place();
 });
-on('drag', () => owl, ({ phase, dx, dy }) => {
-  if (phase === 'start') dragFrom = owl.getBounds();
-  else if (dragFrom && phase === 'move') owl.setBounds({ ...dragFrom, x: dragFrom.x + Math.round(dx), y: dragFrom.y + Math.round(dy) });
-  else if (dragFrom) { dragFrom = null; settle(); }
+on('air', () => owl, (m) => {
+  if (m.phase === 'ready') openSky();
+  else if (m.phase === 'hold') {
+    const { left, right, top, bottom } = m;
+    const window = owl.getBounds();
+    flight = { left, right, top, bottom };
+    openSky();
+    const { x, y } = sky.getBounds();
+    sky.webContents.send('fly', { ...m, x: window.x + m.x, y: window.y + m.y, origin: { x, y } });
+  } else if (m.phase === 'shown') {
+    flight = null;
+    sky.webContents.send('fly', { phase: 'clear' });
+    closeSky();
+  } else if (m.phase === 'idle') closeSky();
+  else if (flight) sky.webContents.send('fly', m.phase === 'move' ? m : { ...m, ...limits(m) });
+});
+on('flight', () => sky, (m) => {
+  if (m.phase === 'landed' && flight) settle(m);
+  owl.webContents.send('air', m);
 });
 on('command', () => owl, ({ name, value }) => {
   if (name === 'open') showFull(value);
@@ -206,6 +254,7 @@ else {
     setInterval(ensureServer, 5000);
     anchor = loadAnchor();
     makeOwl();
+    makeSky();
     makeFull();
     screen.on('display-metrics-changed', place);
     screen.on('display-removed', place);

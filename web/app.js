@@ -154,6 +154,17 @@ const quietMood = () => (rest ? 'rest' : camera.state === 'on' ? 'calm' : 'sleep
 
 const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; };
 
+const TOYS = 3;                  // after this many throws in a block he stops playing, so you keep studying
+let toys = 0;
+const playful = () => !block || (store.doc.settings.buddy === 'on' && toys < TOYS);
+
+/** You threw Hoot around in the desktop app and he has landed. */
+function played(kind) {
+  if (alarm.on) return;
+  if (block) toys += 1;
+  hoot.react(block && toys >= TOYS ? 'enough' : kind);
+}
+
 let greeted = '';
 
 /** Clothes and greeting follow the clock, so they also change while focusX stays open. */
@@ -360,6 +371,7 @@ async function getReady(withCamera, fromHoot) {
 }
 
 function begin(withCamera) {
+  toys = 0;
   if (!withCamera && camera.state === 'on') camera.stop();
   block = new Block({ plannedSec: ui.minutes * 60, graceSec: store.doc.settings.graceSec, startedAt: Date.now() });
   meta = { id: crypto.randomUUID(), subjectId: ui.subjectId, topic: $('topic').value.trim(), withCamera, youtubeSec: 0 };
@@ -786,6 +798,7 @@ function publish() {
     stage, hoot: hoot.state, camera: camera.state, alarm: alarm.on && !calibration, paused: !!pausedFor, broken: store.broken,
     note: $('banner').hidden ? '' : $('banner').textContent,
     time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
+    playful: playful(),
     today: studied ? `Today: ${duration(studied)} of real focus` : '',
     what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
     plan: stage === 'plan' ? {
@@ -809,6 +822,7 @@ function publish() {
 const COMMANDS = {
   poke: ['plan', () => pokeHoot()],
   wear: [null, ({ slot, item }) => wear(slot, item)],
+  played: [null, (kind) => played(kind)],
   pick: ['plan', ({ subjectId = ui.subjectId, minutes = ui.minutes }) => { Object.assign(ui, { subjectId, minutes }); renderPlan(); }],
   topic: ['plan', (text) => { $('topic').value = text; }],
   subject: ['plan', ({ name, exam }) => { ui.subjectId = addSubject(name, exam).id; $('add-subject').hidden = true; renderPlan(); }],

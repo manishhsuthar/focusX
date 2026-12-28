@@ -34,28 +34,59 @@ function setOpen(open) {
   render();
 }
 
-// Drag him anywhere. A press that does not move is a click.
+// Drag him anywhere, or throw him. A press that does not move is a click. In the air he is drawn by sky.js.
 let press = null;
+let flying = false;
+
+/** His centre of mass in this window, and the room he needs around it when he sits here. */
+function measure() {
+  const art = button.querySelector('svg').getBoundingClientRect();
+  const unit = art.width / 238;
+  const [x, y] = [art.x + 114 * unit, art.y + 162 * unit];
+  const box = $('owl').getBoundingClientRect();
+  const low = (pill.hidden ? button : pill).getBoundingClientRect().bottom + 4;
+  return { x, y, size: art.width, left: x - box.left, right: box.right - x, top: y - button.getBoundingClientRect().top + 6, bottom: low - y };
+}
+
+function lift(hand) {
+  flying = true;
+  const { look, dx, dy } = state.hoot;
+  desktop.air({ phase: 'hold', ...measure(), hand, look, dx, dy });
+}
+
+desktop.onAir(({ phase, kind }) => {
+  if (!flying) return;
+  if (phase === 'drawn') body.classList.add('away');
+  else if (phase === 'landed') {
+    flying = false;
+    requestAnimationFrame(() => {
+      body.classList.remove('away');
+      requestAnimationFrame(() => requestAnimationFrame(() => desktop.air({ phase: 'shown' })));
+      if (kind !== 'placed') send('played', kind);
+    });
+  }
+});
+
 button.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || flying) return;
   press = { x: e.screenX, y: e.screenY, moved: false };
   button.setPointerCapture(e.pointerId);
+  desktop.air({ phase: 'ready' });
 });
 button.addEventListener('pointermove', (e) => {
   if (!press) return;
-  const [dx, dy] = [e.screenX - press.x, e.screenY - press.y];
   if (!press.moved) {
-    if (Math.hypot(dx, dy) < 5) return;
+    if (Math.hypot(e.screenX - press.x, e.screenY - press.y) < 5) return;
     press.moved = true;
-    body.classList.add('dragging');
-    desktop.drag({ phase: 'start' });
+    lift({ x: press.x, y: press.y });
   }
-  desktop.drag({ phase: 'move', dx, dy });
+  desktop.air({ phase: 'move', x: e.screenX, y: e.screenY });
 });
 for (const type of ['pointerup', 'pointercancel']) {
-  button.addEventListener(type, () => {
-    if (press?.moved) desktop.drag({ phase: 'end' });
-    body.classList.remove('dragging');
+  button.addEventListener(type, (e) => {
+    if (!press) return;
+    if (press.moved) desktop.air({ phase: 'drop', x: e.screenX, y: e.screenY, calm: !state.playful });
+    else desktop.air({ phase: 'idle' });
     setTimeout(() => { press = null; });      // the click event comes right after this one
   });
 }

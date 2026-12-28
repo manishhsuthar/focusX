@@ -7,7 +7,9 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 
 .widget .hoot { position: static; width: 158px; padding: 6px 14px 4px; pointer-events: auto; }
 .widget .hoot .owl { width: 128px; cursor: grab; touch-action: none; }
-.widget.dragging .hoot .owl { cursor: grabbing; }
+.widget.away #stack { opacity: 0; }      /* he is in the sky window now */
+.widget.away .hoot .owl { cursor: grabbing; }
+.top-half .hoot .say { order: 1; margin: 6px 0 0; }      /* up there his words come below, so he does not jump when he talks */
 .widget .hoot svg { pointer-events: none; }
 .widget .hoot .say { max-width: 150px; margin-bottom: 6px; box-shadow: 0 2px 8px #0005; }
 .widget .pill { display: flex; align-items: center; gap: 7px; margin-top: 2px; padding: 2px 12px; border-radius: 99px; background: var(--page); color: var(--ink); border: 1px solid var(--rule);

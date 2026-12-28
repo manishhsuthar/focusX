@@ -14,7 +14,11 @@ contextBridge.exposeInMainWorld('desktop', {
   ready: send('ready'),
   command: (name, value) => ipcRenderer.send('command', { name, value }),
   size: send('size'),
-  drag: send('drag'),
+  air: send('air'),
+  onAir: listen('air'),
   onState: listen('state'),
   onPlace: listen('place'),
+  // the sky, where he flies
+  onFly: listen('fly'),
+  flight: send('flight'),
 });

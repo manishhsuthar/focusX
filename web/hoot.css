@@ -29,7 +29,7 @@
 .hoot .mouth { fill: #7c2238; }
 .hoot .cheek { fill: #ee8fa8; }
 .hoot .cover { fill: #c8475a; }
-.hoot .grin, .hoot .joy, .hoot .shut, .hoot .brow, .hoot .steam { fill: none; stroke: #141a2e; stroke-width: 5; stroke-linecap: round; }
+.hoot .grin, .hoot .joy, .hoot .shut, .hoot .brow, .hoot .woozy, .hoot .steam { fill: none; stroke: #141a2e; stroke-width: 5; stroke-linecap: round; }
 .hoot .steam { stroke: var(--soft); stroke-width: 3; }
 .hoot .heart { fill: #e4506a; }
 .hoot .drop { fill: #58b4f0; }
@@ -69,7 +69,7 @@
 .hoot .wing.left { transform-origin: 34px 104px; } .hoot .wing.right { transform-origin: 166px 104px; }
 .hoot .brow { transition: transform 0.2s; opacity: 0; }
 .hoot .brow.left { transform-origin: 67px 55px; } .hoot .brow.right { transform-origin: 133px 55px; }
-.hoot :is(.joy, .shut, .cheek, .grin, .mouth, .prop, .hand, .heart, .zzz, .drop, .sparks) { opacity: 0; transition: opacity 0.15s; }
+.hoot :is(.joy, .shut, .spiral, .woozy, .cheek, .grin, .mouth, .prop, .hand, .heart, .zzz, .drop, .sparks) { opacity: 0; transition: opacity 0.15s; }
 @keyframes breathe { 50% { transform: scale(1.012, 0.985); } }
 @keyframes blink { 0%, 94%, 100% { transform: translateY(-62px); } 97% { transform: none; } }
 
@@ -106,6 +106,22 @@
 .hoot:is([data-mood="yawn"], [data-mood="sleep"]) .shut { opacity: 1; }
 @keyframes yawn { to { transform: scale(1.35, 1.25); } }
 .hoot[data-mood="enough"] .brow { opacity: 1; } .hoot[data-mood="enough"] .lid { transform: translateY(-40px); animation: none; }
+
+/* In the air, and after it */
+.hoot[data-mood="air"] .mouth { opacity: 1; }
+.hoot[data-mood="air"] .wing.left { animation: flap-left 0.13s ease-in-out infinite alternate; } .hoot[data-mood="air"] .wing.right { animation: flap-right 0.13s ease-in-out infinite alternate; }
+@keyframes flap-left { from { transform: rotate(55deg); } to { transform: rotate(118deg); } }
+@keyframes flap-right { from { transform: rotate(-55deg); } to { transform: rotate(-118deg); } }
+.hoot .spiral { fill: none; stroke: #141a2e; stroke-width: 4; stroke-linecap: round; }
+.hoot[data-mood="dizzy"] .spiral { opacity: 1; animation: round 1.1s linear infinite; }
+.hoot[data-mood="dizzy"] .pupil { opacity: 0; } .hoot[data-mood="dizzy"] .woozy { opacity: 1; }
+.hoot[data-mood="dizzy"] .lid { animation: none; }
+.hoot[data-mood="dizzy"] .bird { animation: reel 0.9s ease-in-out infinite alternate; }
+@keyframes round { to { transform: rotate(360deg); } }
+@keyframes reel { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.hoot[data-mood="quake"] .mouth { opacity: 1; }
+.hoot[data-mood="quake"] .bird { animation: shake 0.1s linear infinite alternate; }
+.hoot[data-mood="quake"] .wing.left { transform: rotate(80deg); } .hoot[data-mood="quake"] .wing.right { transform: rotate(-80deg); }
 
 /* Studying with you: quiet on purpose */
 .hoot[data-mood="read"] .prop.book { opacity: 1; }

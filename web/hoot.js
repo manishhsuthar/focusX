@@ -5,6 +5,7 @@ const SAY = {
   thumbs: ['Good job!', 'You got this!', 'Yes! Keep going.'], victory: ['Exam, we are coming!', 'Winning!'], love: ['Love it!'], wave: ['Hi!', 'Hello there!'],
   comfort: ['Hard one? Small steps.', 'It gets easier. One line at a time.'], yawn: ['Sleepy? Drink some water.'], point: ['Up there? Your work is down here.'],
   bump: ['Boom!'], surprise: ['What happened?!'], smile: ['Nice smile!', 'That is better!'], wink: ['Our secret.'], enough: ['Play later. Study now!'],
+  landed: ['Wheee! Again!', 'I can fly!', 'Ten out of ten!'], dizzy: ['The room is spinning…', 'Too fast! So dizzy…'], quake: ['Earthquake!', 'Hold on tight!', 'Careful with the laptop!'],
   alarm: ['Hey! Look back!'], phone: ['Phone away!'], search: ['Where did you go?'], worry: ['Wake up! Stand and stretch.'],
 };
 const FINGER = 9;
@@ -65,6 +66,9 @@ export function dress(el, look) {
   }
 }
 
+/** Dizzy eyes: three turns from the middle outwards. */
+const spiral = (x, y) => `M${Array.from({ length: 40 }, (_, i) => `${(x + Math.cos(i / 2.1) * i * 0.62).toFixed(1)} ${(y + Math.sin(i / 2.1) * i * 0.62).toFixed(1)}`).join('L')}`;
+
 export function draw() {
   // The lid is a sheet that slides down inside the eye, so a closed eye is fully closed.
   const eye = (x, side) => svg('g', { class: `eye ${side}` },
@@ -72,6 +76,7 @@ export function draw() {
     svg('g', { 'clip-path': `url(#hoot-eye-${side})` },
       svg('circle', { cx: x, cy: 84, r: 29, class: 'white' }),
       svg('g', { class: 'pupil' }, svg('circle', { cx: x, cy: 84, r: 14, class: 'ink' }), svg('circle', { cx: x + 5, cy: 78, r: 4.5, class: 'white' })),
+      svg('path', { class: 'spiral', d: spiral(x, 84), style: `transform-origin:${x}px 84px` }),
       svg('rect', { class: 'lid', x: x - 31, y: 53, width: 62, height: 62 })),
     svg('path', { class: 'joy', d: `M${x - 16} 90q16 -20 32 0` }),
     svg('path', { class: 'shut', d: `M${x - 17} 84q17 15 34 0` }));
@@ -89,7 +94,7 @@ export function draw() {
       svg('ellipse', { class: 'cheek', cx: 44, cy: 114, rx: 10, ry: 6 }), svg('ellipse', { class: 'cheek', cx: 156, cy: 114, rx: 10, ry: 6 }),
       svg('path', { class: 'mouth', d: 'M90 108h20q0 24 -10 24t-10 -24z' }),
       svg('path', { class: 'beak-fill', d: 'M88 98q12 -9 24 0q-3 14 -12 20q-9 -6 -12 -20z' }),
-      svg('path', { class: 'grin', d: 'M82 121q18 15 36 0' }),
+      svg('path', { class: 'grin', d: 'M82 121q18 15 36 0' }), svg('path', { class: 'woozy', d: 'M79 125q7 -9 14 0t14 0t14 0' }),
       svg('g', { class: 'prop book' }, svg('path', { class: 'cover', d: 'M46 140h108v46q-32 -4 -54 8q-22 -12 -54 -8z' }), svg('path', { class: 'leaf', d: 'M52 137q26 -6 48 7v40q-22 -13 -48 -7zM148 137q-26 -6 -48 7v40q22 -13 48 -7z' })),
       svg('g', { class: 'prop cup' }, svg('path', { class: 'cover', d: 'M82 152h36v30q0 8 -8 8h-20q-8 0 -8 -8zM118 158h7q8 0 8 9t-8 9h-7v-5h5q4 0 4 -4t-4 -4h-5z' }), svg('path', { class: 'steam', d: 'M92 146q-5 -6 0 -12M106 146q-5 -6 0 -12' })),
       wing('left', 'M36 98C16 112 10 146 24 172C38 162 46 128 36 98Z'), wing('right', 'M164 98C184 112 190 146 176 172C162 162 154 128 164 98Z')),

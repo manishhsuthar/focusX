@@ -1,0 +1,9 @@
+/* A see-through window over the whole screen. It is only there while Hoot is in the air, and clicks go straight through. */
+html, body.sky { background: transparent; overflow: hidden; height: 100%; }
+.sky .hoot { inset: 0 auto auto 0; display: block; padding: 0; will-change: transform; }
+.sky .hoot.hatted svg { margin-top: 0; }
+.sky .hoot .bird { animation: none; }
+.sky .hoot .pupil { transition: none; }
+.sky .puff { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #c9d2e6; opacity: 0.85; animation: puff 0.55s ease-out forwards; }
+.sky .puff.snow { background: #fff; box-shadow: 0 0 0 1px #b4c6e6; }
+@keyframes puff { to { transform: translate(var(--px), var(--py)) scale(0.2); opacity: 0; } }
