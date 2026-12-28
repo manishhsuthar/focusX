@@ -4,6 +4,7 @@ import { CALIBRATION_VERSION, DEFAULT_CALIBRATION, LOOK, createAttention, fit, m
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
 import { Hoot } from './hoot.js';
+import { Held, remark, worthSaying } from './held.js';
 import { Reactions } from './reactions.js';
 import { greeting, isLate, lookFor, nextExam, outfitFrom, partOfDay } from './looks.js';
 import { dayKey, daysUntil, totals } from './stats.js';
@@ -13,7 +14,7 @@ import { welcome } from './wardrobe.js';
 import { FRIENDS, changeFriend, cleanName, friendFrom } from './friends.js';
 
 const DEFAULTS = {
-  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, buddy: 'on', theme: 'auto', marker: 'sun',
+  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, things: true, buddy: 'on', theme: 'auto', marker: 'sun',
 };
 export const CAUSES = {
   pen: 'Playing with pen', thoughts: 'My own thoughts', people: 'People or noise', tired: 'Tired', hard: 'Topic was hard or boring',
@@ -131,7 +132,13 @@ async function keepScreenOn(on) {
 
 const hoot = new Hoot({ onPoke: pokeHoot });
 const reactions = new Reactions();
+const held = new Held();
+const shown = {};               // how often each thing got a remark
+let peek = null;                // your friend looks at your hand for a moment
 let awakeSince = 0;
+
+const THINGS_PLAY = 1000;       // ms between two looks at your hands
+const THINGS_STUDY = 5000;     // one look costs over half a second of one processor core
 
 const camera = new Camera({ onTick, hands: () => store.doc.settings.buddy !== 'off', onStatus: (state, message) => {
   hoot.watching(state === 'on');
@@ -144,6 +151,8 @@ const newReader = (extra) => createAttention({
 
 /** Runs about four times a second, driven by the worker so it never slows down in the background. */
 function onTick(now, sample) {
+  const { things, buddy } = store.doc.settings;
+  camera.watchThings(!things || buddy === 'off' || calibration ? 0 : !block ? THINGS_PLAY : buddy === 'on' && !pausedFor ? THINGS_STUDY : 0);
   look(now, sample);
   publish();
 }
@@ -264,11 +273,18 @@ async function pokeHoot() {
   } catch (err) { hoot.say(err.message); }
 }
 
-function answer(sample, studying, front) {
+function answer(sample, studying, front, state) {
   if (!sample || sample.stopped) return;
-  if (sample.box) hoot.look((sample.box[0] + sample.box[2]) / 2, (sample.box[1] + sample.box[3]) / 2);
+  if (peek && sample.t < peek.until) hoot.look(peek.x, peek.y);
+  else if (sample.box) hoot.look((sample.box[0] + sample.box[2]) / 2, (sample.box[1] + sample.box[3]) / 2);
   const name = reactions.read({ ...sample, front }, studying);
   if (name) hoot.react(name, { quiet: studying });
+  const { friend, watchPhone } = store.doc.settings;
+  const thing = sample.held && worthSaying(sample.held.name, studying, state, watchPhone) ? held.read(sample.held, sample.t, studying) : null;
+  if (!thing) return;
+  shown[thing] = (shown[thing] ?? -1) + 1;
+  hoot.notice(remark(thing, friendFrom(friend).kind, shown[thing]), thing);
+  peek = { x: sample.held.x, y: sample.held.y, until: sample.t + 2.5 };
 }
 
 function playTick(now, sample) {
@@ -285,7 +301,7 @@ function hootTick(state, sample) {
     : away && block.mode === 'distracted' ? { phone: 'phone', gone: 'search', sleepy: 'worry' }[state] ?? 'alarm'
       : away ? 'curious' : state === 'book' ? 'read' : 'calm');
   hoot.clock(countdown(block.plannedSec - block.focusedSec), alarm.on);
-  if (store.doc.settings.buddy === 'on' && FOCUS.has(state) && block.mode === 'focus' && !pausedFor) answer(sample, true, state === 'screen');
+  if (store.doc.settings.buddy === 'on' && FOCUS.has(state) && block.mode === 'focus' && !pausedFor) answer(sample, true, state === 'screen', state);
   else if (sample?.box) hoot.look((sample.box[0] + sample.box[2]) / 2, (sample.box[1] + sample.box[3]) / 2);
 }
 

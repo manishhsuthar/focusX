@@ -272,6 +272,7 @@ function render() {
   $('owl').style.setProperty('--dx', hoot.dx);
   $('owl').style.setProperty('--dy', hoot.dy);
   if (bubble.textContent !== hoot.say) bubble.textContent = hoot.say;
+  if (hoot.icon) bubble.dataset.icon = hoot.icon; else delete bubble.dataset.icon;
   bubble.hidden = !hoot.say;
   showTime(time, state.time);
   camera.hidden = state.camera !== 'on';

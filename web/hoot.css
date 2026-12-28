@@ -3,8 +3,8 @@
 .hoot > *, .hoot .under > * { pointer-events: auto; }
 .hoot .owl { border: 0; background: none; padding: 0; width: 100%; border-radius: 24px; }
 .hoot svg { display: block; width: 100%; overflow: visible; }
-.hoot .under { display: flex; gap: 8px; align-items: center; min-height: 26px; font-size: 13px; }
-.hoot .pop { padding: 2px 8px; font-size: 13px; opacity: 0; }
+.hoot .under { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; align-items: center; min-height: 26px; font-size: 13px; }
+.hoot .pop { padding: 2px 8px; white-space: nowrap; font-size: 13px; opacity: 0; }
 .hoot:hover .pop, .hoot .pop:focus-visible, .popped .pop { opacity: 1; }
 .hoot .cam-note { color: var(--soft); white-space: nowrap; }
 .hoot .cam-note::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0aac23; margin-right: 5px; }
@@ -167,6 +167,7 @@
 @keyframes drift { 50% { transform: translate(3px, -6px); } }
 
 body.alarm .hoot { width: 230px; }
+.hoot .say[data-icon]::before { margin-right: 6px; vertical-align: -0.25em; }
 body.alarm .hoot .say { background: #fff; color: #7d1510; font-weight: 650; font-size: 17px; }
 #page-report:not([hidden]) ~ .hoot, #page-setup:not([hidden]) ~ .hoot { width: 104px; }
 

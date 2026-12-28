@@ -3,6 +3,7 @@
 import { FaceLandmarker, GestureRecognizer, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import ModuleFactory from './vendor/mediapipe/vision_wasm_module_internal.js';
 import { biggest, eyeOpening, gazeFrom, headFromBody } from './attention.js';
+import { REMARKS, SURE, handSquares } from './held.js';
 import { HEIGHT, ShakeMeter, WIDTH } from './shake.js';
 
 const TICK_MS = 250;
@@ -90,6 +91,52 @@ async function loadHands() {
   });
 }
 
+const THING = 384;             // the thing recogniser wants a picture this big
+const QUICK = 800;
+const cut = new OffscreenCanvas(THING, THING).getContext('2d', { willReadFrequently: true });
+let every = 0;                 // look at your hands this often (ms), 0 is never
+let helper = null;             // recognises things in its own worker, starts when it first sees a hand
+let asking = false;
+let askedAt = 0;
+let turn = 0;
+let answer = null;
+let lastThing = null;
+let again = false;             // something new: look at the same hand once more, right away
+
+function dropHelper() {
+  helper?.terminate();
+  helper = answer = lastThing = null;
+  again = false;
+  asking = false;
+}
+
+function askWhatIsHeld(image, squares, aspect) {
+  if (!every || asking || !squares.length || performance.now() - askedAt < (again ? Math.min(every, QUICK) : every)) return;
+  if (!helper) {
+    helper = new Worker(new URL('./held-worker.js', import.meta.url), { type: 'module' });
+    const fail = (message) => { every = 0; dropHelper(); postMessage({ type: 'error', message: `things: ${message}` }); };
+    helper.onerror = (e) => fail(e.message || 'did not start');
+    helper.onmessage = ({ data }) => {
+      if (data.type !== 'held') return fail(data.message);
+      asking = false;
+      answer = { ...data, ...helper.at };
+      const thing = REMARKS[data.name] && data.sure >= SURE ? data.name : null;
+      again = Boolean(thing) && thing !== lastThing;
+      lastThing = thing;
+    };
+  }
+  const { x, y, size } = squares[(again ? turn : ++turn) % squares.length];      // two hands take turns
+  const height = image.displayHeight ?? image.height, scale = THING / (size * height);
+  cut.fillStyle = '#808080';
+  cut.fillRect(0, 0, THING, THING);
+  cut.drawImage(image, -x * height * scale, -y * height * scale, aspect * height * scale, height * scale);
+  const { buffer } = cut.getImageData(0, 0, THING, THING).data;
+  helper.at = { x: (x + size / 2) / aspect, y: y + size / 2 };
+  helper.postMessage({ pixels: buffer }, [buffer]);
+  asking = true;
+  askedAt = performance.now();
+}
+
 function take(next) {
   frame?.close();
   frame = next;
@@ -134,8 +181,14 @@ function look(image) {
     });
   }
   if (watchHands && count % 2 === 0) {
-    const sign = hands.recognize(image).gestures[0]?.[0];
+    const seen = hands.recognize(image);
+    const sign = seen.gestures[0]?.[0];
     out.sign = sign?.score >= 0.6 ? sign.categoryName : null;
+    askWhatIsHeld(image, handSquares(seen.landmarks, p.landmarks[0], aspect), aspect);
+  }
+  if (answer) {
+    out.held = answer;
+    answer = null;
   }
   if (count++ % OBJECTS_EVERY === 0) {
     const seen = objects.detectForVideo(image, stamp).detections.map((d) => d.categories[0]);
@@ -198,9 +251,13 @@ onmessage = async ({ data }) => {
     }
   } else if (data.type === 'frame') {
     if (watching) take(data.bitmap); else data.bitmap.close();
+  } else if (data.type === 'things') {
+    every = data.every;
+    if (!every) dropHelper();
   } else if (data.type === 'stop') {
     run++;
     watching = false;
+    dropHelper();
     frame?.close();
     frame = null;
   }

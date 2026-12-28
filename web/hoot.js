@@ -139,8 +139,9 @@ export class Hoot {
 
   #show(mood) { if (this.el.dataset.mood !== mood) this.el.dataset.mood = mood; }
 
-  say(text) {
+  say(text, icon = '') {
     this.bubble.textContent = text;
+    if (icon) this.bubble.dataset.icon = icon; else delete this.bubble.dataset.icon;
     this.bubble.hidden = !text;
   }
 
@@ -175,6 +176,18 @@ export class Hoot {
     }, name === 'enough' ? 4500 : 2600);
   }
 
+  /** A remark about something you hold. */
+  notice(text, icon) {
+    clearTimeout(this.timer);
+    this.#show('curious');
+    this.say(text, icon);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.#show(this.base);
+      this.say(this.#line(this.base));
+    }, 5500);
+  }
+
   /** Eyes follow you. x and y are where your face is in the camera picture, 0 to 1. */
   look(x = 0.5, y = 0.5) {
     const clamp = (v) => Math.max(-1, Math.min(1, v));
@@ -185,7 +198,7 @@ export class Hoot {
   /** Everything another window needs to show the same friend. */
   get state() {
     const { style, dataset, hidden } = this.el;
-    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
+    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, icon: this.bubble.dataset.icon ?? '', dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
   }
 
   dress(look) {

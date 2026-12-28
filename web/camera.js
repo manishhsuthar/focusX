@@ -13,6 +13,13 @@ export class Camera {
     this.worker.onerror = (e) => this.#fail(e.message || 'The tracker could not start.');
   }
 
+  /** How often to look at the things in your hands, in ms. 0 is never. */
+  watchThings(every) {
+    if (every === this.every) return;
+    this.every = every;
+    this.worker.postMessage({ type: 'things', every });
+  }
+
   #set(state, message = '') {
     this.state = state;
     this.onStatus(state, message);
