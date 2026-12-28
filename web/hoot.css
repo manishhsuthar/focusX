@@ -118,3 +118,4 @@ body.popped.alarm .hoot { width: min(78vw, 62vh); color: #fff; }
 @media (max-width: 760px) { .hoot { width: 88px; } .hoot .say { font-size: 13px; max-width: 130px; } }
 @media (prefers-reduced-motion: reduce) { .hoot * { animation: none !important; } }
 @media print { .hoot { display: none; } }
+.desktop .hoot { display: none; }     /* in the desktop app he floats in a window of his own */

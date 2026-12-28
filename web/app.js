@@ -26,6 +26,7 @@ const IDEAS = [
   { title: 'Wash your face', text: 'Cold water, then a small snack if you are hungry.' },
 ];
 
+const { desktop } = window;   // only in the desktop app, see desktop/preload.cjs
 const store = { doc: null, saving: null, again: false, broken: false };
 const ui = { page: 'study', stage: 'plan', subjectId: null, minutes: null, idea: 0 };
 let block = null;             // the running Block
@@ -33,6 +34,7 @@ let meta = null;              // its id, subject, topic and notes
 let read = null;              // attention reader
 let pausedFor = null;         // null or { left, backSince } while in the washroom
 let rest = null;              // the running break
+let starting = false;
 let calibration = null;       // set-up dialog state
 let youtube = 'none';
 let lastSecond = 0;
@@ -129,6 +131,11 @@ const newReader = (extra) => createAttention({
 
 /** Runs about four times a second, driven by the worker so it never slows down in the background. */
 function onTick(now, sample) {
+  look(now, sample);
+  publish();
+}
+
+function look(now, sample) {
   if (calibration) calibrationTick(now, sample);
   if (block) return blockTick(now, sample);
   if (rest) breakTick(now);
@@ -232,24 +239,30 @@ export function addSubject(name, exam) {
   return subject;
 }
 
+const subjectChoices = () => subjects().map((s) => ({ value: s.id, label: s.name, note: examNote(s) }));
+
+function lengthChoices() {
+  const suggested = suggestLength(store.doc.blocks.at(-1));
+  ui.minutes ??= suggested;
+  return [...new Set([10, 15, 25, 40, 50, suggested, ui.minutes])].sort((a, b) => a - b)
+    .map((m) => ({ value: m, label: `${m} min`, note: m === suggested && store.doc.blocks.length ? 'suggested' : null }));
+}
+
 function renderPlan() {
   const list = subjects();
   if (!list.some((s) => s.id === ui.subjectId)) {
     const last = store.doc.blocks.at(-1)?.subjectId;
     ui.subjectId = list.some((s) => s.id === last) ? last : list[0]?.id ?? null;
   }
-  choices($('subject-chips'), list.map((s) => ({ value: s.id, label: s.name, note: examNote(s) })), ui.subjectId,
+  choices($('subject-chips'), subjectChoices(), ui.subjectId,
     (id) => { ui.subjectId = id; });
   $('subject-chips').append(h('button', {
     type: 'button', class: 'quiet', onclick: () => { $('add-subject').hidden = false; $('add-subject').elements.name.focus(); },
   }, '+ Add subject'));
   if (!list.length) $('add-subject').hidden = false;
 
-  const suggested = suggestLength(store.doc.blocks.at(-1));
-  ui.minutes ??= suggested;
-  const lengths = [...new Set([10, 15, 25, 40, 50, suggested])].sort((a, b) => a - b);
   const pick = (m) => { ui.minutes = m; $('start').textContent = `Start ${m} min`; };
-  choices($('length-chips'), lengths.map((m) => ({ value: m, label: `${m} min`, note: m === suggested && store.doc.blocks.length ? 'suggested' : null })), ui.minutes, pick);
+  choices($('length-chips'), lengthChoices(), ui.minutes, pick);
   pick(ui.minutes);
   $('start').disabled = $('start-nocam').disabled = !list.length;
   $('plan-hint').textContent = store.doc.calibration
@@ -288,24 +301,41 @@ function renderDiary() {
 
 /* ---------- a focus block ---------- */
 
-async function start(withCamera) {
+async function start(withCamera, fromHoot = false) {
+  if (block || starting) return;
+  starting = true;
+  try {
+    if (await getReady(withCamera, fromHoot)) begin(withCamera);
+  } finally { starting = false; }
+}
+
+async function getReady(withCamera, fromHoot) {
   alarm.unlock();               // browsers allow sound only after a click
   if (withCamera) {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-    if (!store.doc.calibration && !await calibrate()) return;
+    if (!store.doc.calibration) {
+      if (fromHoot) desktop.window('show');       // the set-up needs a big picture
+      const saved = await calibrate();
+      if (fromHoot) desktop.window('hide');
+      if (!saved) return false;
+    }
     $('start').disabled = true;
     $('start').textContent = 'Starting camera…';
     try {
       await camera.start();
     } catch (err) {
       banner(err.message);
-      return;
+      return false;
     } finally {
       $('start').disabled = false;
       $('start').textContent = `Start ${ui.minutes} min`;
     }
   }
   banner('');
+  return true;
+}
+
+function begin(withCamera) {
   if (!withCamera && camera.state === 'on') camera.stop();
   block = new Block({ plannedSec: ui.minutes * 60, graceSec: store.doc.settings.graceSec, startedAt: Date.now() });
   meta = { id: crypto.randomUUID(), subjectId: ui.subjectId, topic: $('topic').value.trim(), withCamera, youtubeSec: 0 };
@@ -420,6 +450,7 @@ async function togglePause() {
 const record = () => ({ id: meta.id, subjectId: meta.subjectId, topic: meta.topic, youtubeSec: Math.round(meta.youtubeSec), camera: meta.withCamera, ...block.toJSON() });
 
 function finish() {
+  if (!block) return;
   block.end();
   const done = record();
   const { capped } = block;
@@ -490,6 +521,7 @@ function breakTick(now) {
     chime([660, 520, 660], 0.25);
     notify('Break is over', 'Sit down and start the next block.');
     $('break-what').textContent = 'Break is over. Sit down before you feel ready.';
+    hoot.say('Break is over. Sit down!');
   }
 }
 
@@ -502,12 +534,29 @@ function endBreak() {
   show('plan');
 }
 
+function saveReview() {
+  meta.record.recall = $('recall').value.trim();
+  save();
+  takeBreak();
+}
+
+function nextIdea() {
+  ui.idea += 1;
+  renderIdea();
+}
+
 /* ---------- parked thoughts ---------- */
 
 function renderParked() {
   const open = store.doc.thoughts.filter((t) => !t.done);
   $('parked').replaceChildren(...(open.length ? [h('h2', {}, 'Thoughts you parked'), h('ul', { class: 'thoughts' }, open.map((t) => h('li', {},
     h('label', {}, h('input', { type: 'checkbox', onchange: (e) => { t.done = e.target.checked; save(); } }), t.text))))] : []));
+}
+
+function addThought(text) {
+  if (!text.trim()) return;
+  store.doc.thoughts.push({ at: Date.now(), text: text.trim(), done: false });
+  save();
 }
 
 function park() {
@@ -699,6 +748,73 @@ export function openPage(page) {
   if (page === 'study' && ui.stage === 'plan') show('plan');
 }
 
+/* ---------- the floating Hoot of the desktop app ---------- */
+
+let published = '';
+
+/** Tells the other window what to show. Called on every tick, sends only changes. */
+function publish() {
+  if (!desktop || !store.doc) return;
+  const { stage } = ui;
+  const studied = totals(store.doc.blocks.filter((b) => dayKey(b.start) === dayKey(Date.now()))).focused;
+  const next = {
+    stage, hoot: hoot.state, camera: camera.state, alarm: alarm.on && !calibration, paused: !!pausedFor, broken: store.broken,
+    note: $('banner').hidden ? '' : $('banner').textContent,
+    time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
+    today: studied ? `Today: ${duration(studied)} of real focus` : '',
+    what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
+    plan: stage === 'plan' ? {
+      subjects: subjectChoices(), subjectId: ui.subjectId, lengths: lengthChoices(), minutes: ui.minutes, topic: $('topic').value,
+      busy: starting, ready: !!store.doc.calibration,
+    } : null,
+    review: stage === 'review' ? {
+      title: $('review-title').textContent, text: $('review-text').textContent, cause: meta.record.cause ?? null,
+      causes: meta.record.distractions.length ? Object.entries(CAUSES).map(([value, label]) => ({ value, label })) : [],
+    } : null,
+    rest: stage === 'break' ? { what: $('break-what').textContent, title: $('idea-title').textContent, text: $('idea-text').textContent } : null,
+  };
+  const text = JSON.stringify(next);
+  if (text === published) return;
+  published = text;
+  desktop.publish(next);
+}
+
+/** What you can press on the floating Hoot: [stage it belongs to, action]. */
+const COMMANDS = {
+  poke: ['plan', () => pokeHoot()],
+  pick: ['plan', ({ subjectId = ui.subjectId, minutes = ui.minutes }) => { Object.assign(ui, { subjectId, minutes }); renderPlan(); }],
+  topic: ['plan', (text) => { $('topic').value = text; }],
+  subject: ['plan', ({ name, exam }) => { ui.subjectId = addSubject(name, exam).id; $('add-subject').hidden = true; renderPlan(); }],
+  start: ['plan', ({ camera: withCamera }) => start(withCamera, true)],
+  pause: ['focus', () => togglePause()],
+  park: ['focus', (text) => addThought(text)],
+  end: ['focus', () => finish()],
+  cause: ['review', (cause) => { meta.record.cause = cause; }],
+  review: ['review', (text) => { $('recall').value = text; saveReview(); }],
+  idea: ['break', () => nextIdea()],
+  next: ['break', () => endBreak()],
+  page: [null, (page) => { if (ui.stage !== 'focus' || page === 'study') openPage(page); }],
+  hidden: [null, () => closeCalibration(false)],
+  reload: [null, () => location.reload()],
+  leave: [null, async () => {
+    finish();
+    closeCalibration(false);
+    camera.stop();
+    await store.saving;
+    desktop.left();
+  }],
+};
+
+function connectDesktop() {
+  document.documentElement.classList.add('desktop');
+  desktop.onCommand(({ name, value }) => {
+    const [stage, act] = COMMANDS[name] ?? [];
+    if (!act || (stage && stage !== ui.stage)) return;      // the other window was a moment behind
+    act(value);
+    publish();
+  });
+}
+
 function wire() {
   document.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page)));
   $('start').onclick = () => start(true);
@@ -725,15 +841,12 @@ function wire() {
   $('clock').onclick = () => $('clock').classList.toggle('covered');
   $('review-form').onsubmit = (e) => {
     e.preventDefault();
-    meta.record.recall = $('recall').value.trim();
-    save();
-    takeBreak();
+    saveReview();
   };
-  $('idea-more').onclick = () => { ui.idea += 1; renderIdea(); };
+  $('idea-more').onclick = nextIdea;
   $('next').onclick = endBreak;
   $('thought').addEventListener('close', () => {
-    const text = $('thought-text').value.trim();
-    if ($('thought').returnValue === 'save' && text) { store.doc.thoughts.push({ at: Date.now(), text, done: false }); save(); }
+    if ($('thought').returnValue === 'save') addThought($('thought-text').value);
   });
   $('cal-go').onclick = () => {
     if (calibration.step === 'failed') { const { done } = calibration; calibration = null; $('calibrate').close(); calibrate().then(done.resolve); return; }
@@ -759,6 +872,7 @@ try {
   await loadLog();
   showHoot();
   wire();
+  if (desktop) connectDesktop();
   show('plan');
 } catch (err) {
   banner(`Could not open your study log. ${err.message}`);

@@ -56,7 +56,7 @@ export class Camera {
       this.#fail({
         NotAllowedError: 'The browser blocked the camera. Click the camera icon in the address bar and allow it.',
         NotFoundError: 'No camera was found.',
-        NotReadableError: 'Another app is using the camera. Close it and try again.',
+        NotReadableError: 'Another app or a focusX browser tab is using the camera. Close it and try again.',
       }[err.name] ?? `The camera did not start (${err.name}).`);
       return promise;
     }

@@ -16,7 +16,7 @@ function hand(name, fingers) {
   })), svg('rect', { x: -15, y: -4, width: 30, height: 25, rx: 10 }));
 }
 
-function draw() {
+export function draw() {
   // The lid is a sheet that slides down inside the eye, so a closed eye is fully closed.
   const eye = (x, side) => svg('g', { class: `eye ${side}` },
     svg('clipPath', { id: `hoot-eye-${side}` }, svg('circle', { cx: x, cy: 84, r: 29.5 })),
@@ -110,6 +110,12 @@ export class Hoot {
     const clamp = (v) => Math.max(-1, Math.min(1, v));
     this.el.style.setProperty('--dx', `${(clamp((0.5 - x) * 2.6) * 12).toFixed(1)}px`);   // the camera sees you mirrored
     this.el.style.setProperty('--dy', `${(clamp((y - 0.5) * 2.6) * 9).toFixed(1)}px`);
+  }
+
+  /** Everything another window needs to show the same owl. */
+  get state() {
+    const { style, dataset, hidden } = this.el;
+    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden };
   }
 
   watching(on) {
