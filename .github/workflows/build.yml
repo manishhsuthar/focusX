@@ -1,0 +1,61 @@
+# Tests every change on Windows and Linux. A tag like v1.0.0 also publishes the installers under Releases.
+name: Build
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, app: dist/win-unpacked/focusX.exe }
+          - { os: ubuntu-latest, app: dist/linux-unpacked/focusx }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Start the finished app and use it (Windows)
+        if: runner.os == 'Windows'
+        run: node tests/smoke.mjs ${{ matrix.app }} pictures
+      - name: Start the finished app and use it (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1366x768x24" node tests/smoke.mjs ${{ matrix.app }} pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'pictures-${{ runner.os }}', path: pictures, if-no-files-found: ignore, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ runner.os }}
+          path: |
+            dist/focusX-*.exe
+            dist/focusX-*.AppImage
+            dist/focusX-*.deb
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: installer-*, merge-multiple: true, path: installers }
+      - run: cd extension && zip -r ../installers/focusX-YouTube-guard.zip .
+      - run: gh release create "$GITHUB_REF_NAME" installers/* --title "focusX $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
