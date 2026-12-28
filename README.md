@@ -2,16 +2,20 @@
 
 A study clock that only runs while you are really studying. Your webcam checks if you are
 looking at your laptop or your book. Look away for 4 seconds and the clock stops, the page turns red and an
-alarm repeats until you look back.
+alarm repeats until you look back. A small friend sits on your screen and studies with you: an owl called Hoot, or
+another character with the name you give it.
 
 ## Install it as an app (Linux)
 
 ```
+git clone https://github.com/manishhsuthar/focusX
+cd focusX
 desktop/install.sh
 ```
 
-Then open your apps, search for **focusX** and click it. Only Hoot the owl appears, on top of every other window and
-on every workspace. No password is needed. It uses the `electron` package if you have it, and downloads it if not.
+Then open your apps, search for **focusX** and click it. Only your study friend appears, on top of every other
+window and on every workspace. The first time, you choose who it is. (This page calls him Hoot.) No password is
+needed. It uses the `electron` package if you have it, and downloads it if not.
 
 - **Click Hoot** to start a block, pause for the washroom, park a thought, end the block, write what you remember and
   see your break.
@@ -35,11 +39,12 @@ Stop it with Ctrl+C. Use the app or a browser tab, not both at once: only one of
 
 ## First steps
 
-1. Add a subject and its exam date.
-2. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
+1. Choose your study friend and a name. If you like, add your own name too.
+2. Add a subject and its exam date.
+3. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
    Then you test it, one thing at a time. If it does not know your book there, it learns it again from what it sees.
    You can save only after the screen, the book and the alarm have all worked.
-3. Study. When the block is done, write what you remember, then take the break.
+4. Study. When the block is done, write what you remember, then take the break.
 
 Do the camera set-up again (Subjects and settings) when you move your laptop, book or chair.
 
@@ -115,7 +120,9 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
 - **Shake the laptop** and he tumbles. Laptops rarely have a motion sensor, so focusX uses the camera: when the laptop
   shakes, the whole room jumps in the picture. It works only while the camera is on, and it needs something to see
   around you. In front of an empty wall or in the dark it notices nothing.
-- **Dress him up**: click Hoot, then **Dress up** (or open Settings). Feathers, caps and hats, glasses, scarves.
+- **Make him yours**: click Hoot, then **Change look** (or open Settings). Choose an owl, cat, dog, fox, panda, bunny,
+  penguin or robot, give it a name, and pick a colour, a size, hats, glasses and scarves. There is also a slider to mix
+  any colour you like.
 - **"By the day"** lets him choose: a red scarf, a Santa hat and snow from 15 to 30 December, a party hat for New Year,
   a graduation cap on exam day, a nightcap when he sleeps at night.
 - **He knows the hour.** Sun in the morning, sunset in the evening, moon at night, and a greeting that counts the days to
@@ -127,6 +134,8 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
   floating Hoot, who only shows the state and passes on your clicks. They talk through `preload.cjs`.
 - `web/physics.js` moves Hoot, `web/shake.js` notices a shaking laptop, `web/looks.js` picks his clothes. All three are
   plain maths with tests. While he flies he is drawn in `web/sky.html`, a see-through window that lets clicks pass.
+- `web/friends.js` holds the characters. To add one, draw what is behind the body, on the face and the nose; eyes, moods,
+  clothes and physics come by themselves.
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
 - The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
