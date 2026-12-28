@@ -1,4 +1,4 @@
-// Hoot, the owl who studies with you. This file only draws; reactions.js and app.js decide the mood.
+// Hoot, the owl who studies with you. This file only draws; reactions.js and app.js decide the mood, looks.js the clothes.
 import { h, svg } from './dom.js';
 
 const SAY = {
@@ -16,6 +16,55 @@ function hand(name, fingers) {
   })), svg('rect', { x: -15, y: -4, width: 30, height: 25, rx: 10 }));
 }
 
+/** One thing from the wardrobe. dress() shows the ones he is wearing. */
+const wear = (slot, item, ...parts) => svg('g', { class: `wear ${item}`, 'data-wear': `${slot}:${item}`, display: 'none' }, ...parts);
+const path = (cls, d) => svg('path', { class: cls, d });
+const ball = (cls, cx, cy, r) => svg('circle', { class: cls, cx, cy, r });
+const bar = (cls, x, y, width, height, rx) => svg('rect', { class: cls, x, y, width, height, rx });
+const loose = (x, y, ...parts) => svg('g', { class: 'loose', style: `transform-origin:${x}px ${y}px` }, parts);     // swings when he moves
+
+const SCARF = 'M27 113C60 135 140 135 173 113L175 131C142 155 58 155 25 131Z';
+
+const clothes = {
+  neck: () => [
+    wear('neck', 'scarf', loose(134, 140, path('red', 'M122 138h26l5 47h-29z'), path('fringe', 'M127 185v8M134 185v8M141 185v8M148 185v8')), path('red', SCARF), path('fold', 'M40 128C70 144 130 144 160 128')),
+    wear('neck', 'striped', loose(134, 140, path('teal', 'M122 138h26l5 47h-29z'), path('cream', 'M123 150h27l1 9h-28zM124 168h28l1 9h-29z')), path('teal', SCARF),
+      path('cream', 'M46 123l12 5l-3 17l-12 -5zM80 131l14 1v18l-15 -1zM118 131l14 -2l3 18l-15 2zM152 124l11 -6l5 17l-12 6z')),
+    wear('neck', 'bow', path('red', 'M100 134L68 119v31zM100 134L132 119v31z'), bar('fold-fill', 92, 126, 16, 16, 5)),
+  ],
+  eyes: () => [
+    wear('eyes', 'round', ball('frame', 69, 84, 30), ball('frame', 131, 84, 30), path('frame', 'M39 80L29 76M161 80L171 76')),
+    wear('eyes', 'square', bar('frame', 39, 57, 58, 54, 12), bar('frame', 103, 57, 58, 54, 12), path('frame', 'M97 80h6M39 78L29 75M161 78L171 75')),
+    wear('eyes', 'sun', path('lens', 'M36 62h61v22q0 26 -29 26t-32 -28zM103 62h61v20q-3 28 -32 28t-29 -26z'), path('glint', 'M48 70l-5 16M58 70l-8 25M115 70l-5 16M125 70l-8 25'), path('frame', 'M30 63h140')),
+  ],
+  head: () => [
+    wear('head', 'cap', path('amber', 'M46 52C46 14 76 -2 100 -2C124 -2 154 14 154 52Z'), path('amber-dark', 'M92 44C130 36 184 40 198 55C176 63 130 60 92 56Z'), ball('amber-dark', 100, -3, 5), path('seam', 'M100 -2C84 10 78 28 78 50M100 -2C116 10 122 24 122 40')),
+    wear('head', 'beanie', ball('cream', 100, -11, 11), path('teal', 'M48 46C48 8 76 -8 100 -8C124 -8 152 8 152 46Z'), bar('teal-dark', 42, 35, 116, 19, 9.5), path('seam', 'M60 38v13M76 38v13M92 38v13M108 38v13M124 38v13M140 38v13')),
+    wear('head', 'grad', path('night-dark', 'M60 16v26q40 17 80 0v-26l-40 14z'), path('night', 'M100 -16L176 9L100 33L24 9Z'), ball('gold', 100, 8, 4), path('cord', 'M100 8L162 13'), loose(162, 13, path('cord', 'M162 13v24'), path('gold', 'M157 36h10l3 17h-16z'))),
+    wear('head', 'headphones', path('band', 'M27 88C16 6 184 6 173 88'), bar('red', 13, 68, 24, 44, 11), bar('red', 163, 68, 24, 44, 11)),
+    wear('head', 'crown', path('gold', 'M58 45L50 -2L78 20L100 -14L122 20L150 -2L142 45Q100 56 58 45Z'), ball('ruby', 100, 32, 6), ball('jade', 76, 32, 4), ball('jade', 124, 32, 4), ball('ruby', 50, -2, 4.5), ball('ruby', 100, -14, 4.5), ball('ruby', 150, -2, 4.5)),
+    wear('head', 'santa', path('red', 'M47 46C52 6 84 -20 120 -18C142 -17 158 -6 160 10C156 20 153 34 153 46Z'), loose(156, 2, path('red', 'M138 -10C160 -10 176 6 178 26L166 30C162 14 152 6 138 8Z'), ball('cream', 172, 33, 11)), bar('cream', 38, 36, 124, 20, 10)),
+    wear('head', 'party', path('party', 'M100 -28L134 42Q100 53 66 42Z'), path('cream', 'M88 -3l19 -10l6 12l-31 17zM74 26l49 -26l6 12l-48 26z'), ball('gold', 100, -28, 9)),
+    wear('head', 'nightcap', path('sleepy', 'M47 46C52 6 84 -20 120 -18C142 -17 158 -6 160 10C156 20 153 34 153 46Z'), loose(156, 2, path('sleepy', 'M138 -10C160 -10 176 6 178 26L166 30C162 14 152 6 138 8Z'), ball('gold', 172, 33, 9)),
+      path('gold', 'M84 6l2.5 5l5.5 .8l-4 3.9l1 5.5l-5 -2.6l-5 2.6l1 -5.5l-4 -3.9l5.5 -.8zM118 18l2 4l4.5 .7l-3.2 3.1l.8 4.5l-4.1 -2.1l-4.1 2.1l.8 -4.5l-3.2 -3.1l4.5 -.7z'), bar('cream', 38, 36, 124, 20, 10)),
+  ],
+  sky: () => [
+    wear('sky', 'morning', ball('sun', 6, 12, 9), path('rays', 'M6 -4v-5M6 28v5M-10 12h-3M22 12h5M-5 1l-3 -3M17 23l3 3M17 1l3 -3M-5 23l-3 3')),
+    wear('sky', 'evening', path('dusk', 'M-7 18a13 13 0 0 1 26 0z'), path('rays dusk-line', 'M-13 23h38M-7 29h26M6 -2v-5M-10 6l-3 -3M22 6l3 -3')),
+    wear('sky', 'night', path('moon', 'M13 -5a14 14 0 1 0 8 23a12 12 0 0 1 -8 -23z'), ball('sun', 25, 2, 2), ball('sun', 32, -7, 1.5)),
+  ],
+};
+
+/** Puts a look from looks.js on the drawing inside el. */
+export function dress(el, look) {
+  el.dataset.colour = look.colour;
+  el.classList.toggle('hatted', !['none', 'headphones'].includes(look.head));
+  for (const part of el.querySelectorAll('[data-wear]')) {
+    const [slot, item] = part.dataset.wear.split(':');
+    part.setAttribute('display', look[slot] === item ? 'inline' : 'none');
+  }
+}
+
 export function draw() {
   // The lid is a sheet that slides down inside the eye, so a closed eye is fully closed.
   const eye = (x, side) => svg('g', { class: `eye ${side}` },
@@ -28,13 +77,14 @@ export function draw() {
     svg('path', { class: 'shut', d: `M${x - 17} 84q17 15 34 0` }));
   const wing = (side, d) => svg('path', { class: `wing ${side}`, d });
   return svg('svg', { viewBox: '-14 -12 238 232', 'aria-hidden': 'true' },
+    clothes.sky(), wear('snow', 'on', [[2, 0], [38, 1.7], [82, 3.1], [124, 0.8], [166, 2.4], [206, 1.2]].map(([x, wait]) => svg('circle', { class: 'flake', cx: x, cy: 0, r: 4, style: `animation-delay:-${wait}s` }))),
     svg('g', { class: 'bird' },
       svg('path', { class: 'beak-fill', d: 'M76 196h18v9h-18zM106 196h18v9h-18z' }),
       svg('path', { class: 'dark', d: 'M50 56L36 12L88 36zM150 56L164 12L112 36z' }),
       svg('path', { class: 'body', d: 'M100 28C150 28 174 72 174 122C174 174 142 200 100 200C58 200 26 174 26 122C26 72 50 28 100 28Z' }),
       svg('path', { class: 'page', d: 'M100 112C130 112 146 130 146 152C146 178 126 192 100 192C74 192 54 178 54 152C54 130 70 112 100 112Z' }),
       svg('path', { class: 'rules', d: 'M60 140h81M57 155h86M61 170h78' }), svg('path', { class: 'margin-rule', d: 'M74 121v62' }),
-      eye(69, 'left'), eye(131, 'right'),
+      clothes.neck(), eye(69, 'left'), eye(131, 'right'), clothes.eyes(), clothes.head(),
       svg('path', { class: 'brow left', d: 'M46 52L88 58' }), svg('path', { class: 'brow right', d: 'M154 52L112 58' }),
       svg('ellipse', { class: 'cheek', cx: 44, cy: 114, rx: 10, ry: 6 }), svg('ellipse', { class: 'cheek', cx: 156, cy: 114, rx: 10, ry: 6 }),
       svg('path', { class: 'mouth', d: 'M90 108h20q0 24 -10 24t-10 -24z' }),
@@ -115,7 +165,20 @@ export class Hoot {
   /** Everything another window needs to show the same owl. */
   get state() {
     const { style, dataset, hidden } = this.el;
-    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden };
+    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
+  }
+
+  dress(look) {
+    if (JSON.stringify(look) === JSON.stringify(this.wearing)) return;
+    this.wearing = look;
+    dress(this.el, look);
+  }
+
+  /** Says something for a while, unless he is busy reacting. */
+  greet(text) {
+    if (this.timer) return;
+    this.say(text);
+    setTimeout(() => { if (this.bubble.textContent === text) this.say(''); }, 12_000);
   }
 
   watching(on) {

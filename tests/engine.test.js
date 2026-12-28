@@ -107,4 +107,6 @@ test('next length follows how the last block went', () => {
   assert.equal(suggestLength(last(1500, 900, 1500, true)), 20);
   assert.equal(suggestLength(last(600, 200, 700, true)), 10);
   assert.equal(suggestLength(last(3000, 3000, 0)), 50);
+  assert.equal(suggestLength(last(3000, 3000, 0), true), 25);
+  assert.equal(suggestLength(last(600, 200, 700, true), true), 10);
 });

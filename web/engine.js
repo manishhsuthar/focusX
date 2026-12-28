@@ -164,9 +164,10 @@ export class Block {
   }
 }
 
-/** Length to suggest next, in minutes: easier after a rough block, longer after a good one. */
-export function suggestLength(lastBlock, fallback = 25) {
-  if (!lastBlock) return fallback;
+/** Length to suggest next, in minutes: easier after a rough block, longer after a good one, short late at night. */
+export function suggestLength(lastBlock, late = false) {
+  if (late) return Math.min(25, suggestLength(lastBlock));
+  if (!lastBlock) return 25;
   const planned = Math.round(lastBlock.plannedSec / 60);
   const seat = lastBlock.focusedSec + lastBlock.awaySec;
   const score = seat ? lastBlock.focusedSec / seat : 0;
