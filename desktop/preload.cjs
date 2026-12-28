@@ -1,0 +1,20 @@
+// The only bridge between the pages and the desktop. Pages get these few messages and nothing else.
+const { contextBridge, ipcRenderer } = require('electron');
+
+const send = (channel) => (value) => ipcRenderer.send(channel, value);
+const listen = (channel) => (fn) => ipcRenderer.on(channel, (_event, value) => fn(value));
+
+contextBridge.exposeInMainWorld('desktop', {
+  // the full window
+  publish: send('publish'),
+  window: send('window'),
+  left: send('left'),
+  onCommand: listen('command'),
+  // the floating Hoot
+  ready: send('ready'),
+  command: (name, value) => ipcRenderer.send('command', { name, value }),
+  size: send('size'),
+  drag: send('drag'),
+  onState: listen('state'),
+  onPlace: listen('place'),
+});
