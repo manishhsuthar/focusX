@@ -1,7 +1,7 @@
 // The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
 import { choices, h } from './dom.js';
 import { draw, dress } from './hoot.js';
-import { friendPicker, wardrobe } from './wardrobe.js';
+import { friendPicker, wardrobe, welcome } from './wardrobe.js';
 
 const { desktop } = window;
 const $ = (id) => document.getElementById(id);
@@ -204,6 +204,11 @@ const PANELS = {
   },
 };
 
+PANELS.welcome = () => {
+  const { nodes, set } = welcome({ friend: state.friend, you: state.you, befriend: (change) => send('friend', change), callMe: (you) => send('you', you), done: () => send('met') });
+  return { nodes, update({ friend }) { set(friend); } };
+};
+
 PANELS.wardrobe = () => {
   const picker = friendPicker(state.friend, (change) => send('friend', change));
   const clothing = wardrobe(state.outfit, (slot, item) => send('wear', { slot, item }), { size: state.friend.size, resize: (size) => send('friend', { size }) });
@@ -236,18 +241,21 @@ function render() {
   if (!state) return;
   if (dressing && ['focus', 'review'].includes(state.stage)) dressing = false;      // back to work
   const next = dressing ? 'wardrobe' : state.stage;
+  const met = stage === 'welcome' && next === 'plan';
   if (next !== stage) {
     stage = next;
     view = PANELS[stage]();
     panel.replaceChildren(note, reload, ...view.nodes, foot);
-    if (stage === 'review') { panel.hidden = false; button.setAttribute('aria-expanded', 'true'); }     // the one moment that needs an answer
+    if (['welcome', 'review'].includes(stage)) { panel.hidden = false; button.setAttribute('aria-expanded', 'true'); }     // the moments that need an answer
   }
   view.update(state);
+  if (met) panel.querySelector('form input').focus();      // the first subject is next
   if (state.note && state.note !== lastNote) panel.hidden = false;
   lastNote = note.textContent = state.note;
   note.hidden = !state.note;
   reload.hidden = !state.broken;
   report.hidden = settings.hidden = stage === 'focus';
+  foot.hidden = stage === 'welcome';
   clothes.hidden = ['focus', 'review', 'wardrobe'].includes(stage);
   today.textContent = state.today;
   today.hidden = !state.today;
@@ -289,5 +297,5 @@ new ResizeObserver(() => {
 }).observe($('stack'));
 addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 // Clicking somewhere else closes the panel. The short wait ignores focus that is only lost for a blink.
-addEventListener('blur', () => setTimeout(() => { if (stage !== 'review' && !press && !document.hasFocus()) setOpen(false); }, 150));
+addEventListener('blur', () => setTimeout(() => { if (!['welcome', 'review'].includes(stage) && !press && !document.hasFocus()) setOpen(false); }, 150));
 desktop.ready();

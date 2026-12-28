@@ -1,7 +1,6 @@
 // Subjects and settings page.
 import { h } from './dom.js';
-import { LONGEST_NAME } from './friends.js';
-import { friendPicker, wardrobe } from './wardrobe.js';
+import { friendPicker, wardrobe, yourName } from './wardrobe.js';
 
 export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, outfit, wear, friend, befriend, callMe, refresh }) {
   const s = doc.settings;
@@ -31,8 +30,7 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
     h('section', { class: 'group' }, h('h1', {}, 'Subjects'),
       rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Exam date', 'Daily goal (min)', ''].map((t) => h('th', {}, t)))), h('tbody', {}, rows))) : null,
       form, h('p', { class: 'hint' }, 'Removing a subject keeps its past study time in the report.')),
-    h('section', { class: 'group' }, h('h1', {}, 'Your study friend'), picker.cards, h('div', { class: 'inline' }, picker.name,
-      h('label', { class: 'field' }, 'Your own name (optional)', h('input', { value: s.you ?? '', maxLength: LONGEST_NAME, autocomplete: 'off', oninput: (e) => callMe(e.target.value) }))),
+    h('section', { class: 'group' }, h('h1', {}, 'Your study friend'), picker.cards, h('div', { class: 'inline' }, picker.name, yourName(s.you ?? '', callMe)),
       wardrobe(outfit, wear, { size: friend.size, resize: (size) => befriend({ size }) }),
       h('p', { class: 'hint' }, '"By the day" follows the calendar: a red scarf and a Santa hat at Christmas, a graduation cap on exam day, a nightcap when your friend sleeps at night.')),
     h('section', {}, h('h1', { style: 'margin-bottom:16px' }, 'Settings'),

@@ -55,6 +55,7 @@
 @keyframes snow { 0% { transform: translate(0, -14px); opacity: 0; } 12%, 80% { opacity: 1; } 50% { transform: translate(7px, 90px); } 100% { transform: translate(-3px, 206px); opacity: 0; } }
 
 /* Choosing a friend */
+.hello { display: grid; gap: 14px; }
 .friends { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .friends button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 4px 5px; }
 .friends button small { margin: 0; }

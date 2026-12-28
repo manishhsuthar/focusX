@@ -1,4 +1,5 @@
-// Your study friend's wardrobe, and the row of characters to choose from. Used in the panel and on the settings page.
+// Your study friend's wardrobe, the row of characters to choose from, and the first thing a new user sees.
+// Used in the floating panel and in the full window.
 import { choices, h } from './dom.js';
 import { FRIENDS, LONGEST_NAME } from './friends.js';
 import { draw, dress } from './hoot.js';
@@ -33,7 +34,23 @@ export function friendPicker(friend, change) {
   };
   set(friend);
   name.addEventListener('blur', () => { if (!name.value.trim()) change({ name: '' }); });
-  return { cards: row, name: h('label', { class: 'field' }, 'Name', name), set };
+  return { cards: row, name: h('label', { class: 'field' }, 'Your friend’s name', name), set };
+}
+
+export const yourName = (you, callMe) => h('label', { class: 'field' }, 'Your own name (optional)',
+  h('input', { value: you, maxLength: LONGEST_NAME, autocomplete: 'off', oninput: (e) => callMe(e.target.value) }));
+
+/** The first start: who will study with you? */
+export function welcome({ friend, you, befriend, callMe, done }) {
+  const picker = friendPicker(friend, befriend);
+  return {
+    nodes: [h('h1', {}, 'Welcome! Who will study with you?'),
+      h('p', { class: 'soft' }, 'Your friend stays on the screen, notices when you drift away and helps you come back.'),
+      picker.cards, h('form', { class: 'hello', onsubmit: (e) => { e.preventDefault(); done(); } }, picker.name, yourName(you, callMe),
+        h('div', { class: 'row' }, h('button', { class: 'main' }, 'Let’s go'))),
+      h('p', { class: 'soft' }, 'You can change all of this later, and add hats, glasses and scarves. Everything stays on this computer.')],
+    set: picker.set,
+  };
 }
 
 /** wear(slot, item) is called for every change, so it is put on at once. */

@@ -9,6 +9,7 @@ import { greeting, isLate, lookFor, nextExam, outfitFrom, partOfDay } from './lo
 import { dayKey, daysUntil, totals } from './stats.js';
 import { renderReport } from './report.js';
 import { renderSetup } from './setup.js';
+import { welcome } from './wardrobe.js';
 import { FRIENDS, changeFriend, cleanName, friendFrom } from './friends.js';
 
 const DEFAULTS = {
@@ -211,9 +212,28 @@ function befriend(change) {
   const { settings } = store.doc;
   settings.friend = changeFriend(friendFrom(settings.friend), change);
   dressHoot(Date.now());
+  hello?.set(settings.friend);           // chosen in the other window
   if (change.kind && !block) hoot.greet(`${FRIENDS[settings.friend.kind].call} I am ${settings.friend.name}.`);
   saveSoon();
   return settings.friend;
+}
+
+/** Only for someone who has never used focusX. */
+const isNew = ({ settings, subjects, blocks }) => !settings.met && !subjects.length && !blocks.length;
+
+let hello = null;
+function renderWelcome() {
+  const { settings } = store.doc;
+  hello = welcome({ friend: friendFrom(settings.friend), you: settings.you ?? '', befriend, callMe, done: meet });
+  $('welcome-body').replaceChildren(...hello.nodes);
+}
+
+function meet() {
+  store.doc.settings.met = true;
+  store.doc.settings.friend ??= friendFrom(null);
+  save();
+  show('plan');
+  $('add-subject').elements.name.focus();
 }
 
 function callMe(you) {
@@ -223,6 +243,7 @@ function callMe(you) {
 
 /** Outside a block, a click wakes Hoot (camera on) or lets him sleep (camera off). */
 async function pokeHoot() {
+  if (ui.stage === 'welcome') return hoot.react('wave');
   if (block || camera.state === 'starting') return;
   if (camera.state === 'on') {
     camera.stop();
@@ -344,9 +365,10 @@ function renderPlan() {
 
 function show(stage) {
   ui.stage = stage;
-  for (const id of ['plan', 'focus', 'review', 'break']) $(id).hidden = id !== stage;
+  for (const id of ['welcome', 'plan', 'focus', 'review', 'break']) $(id).hidden = id !== stage;
   document.body.classList.toggle('focusing', stage === 'focus');
-  $('diary').hidden = stage === 'focus';
+  $('diary').hidden = ['welcome', 'focus'].includes(stage);
+  if (stage === 'welcome') renderWelcome();
   if (stage === 'plan') { renderPlan(); $('plan-time').textContent = clockTime(Date.now()); }
   if (stage !== 'focus') { document.title = 'focusX'; renderDiary(); hoot.clock('', false); }
   if (stage === 'plan' || stage === 'break') hoot.set(quietMood());
@@ -819,7 +841,7 @@ export function openPage(page) {
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
   if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, refresh: () => openPage('setup') });
-  if (page === 'study' && ui.stage === 'plan') show('plan');
+  if (page === 'study' && ['welcome', 'plan'].includes(ui.stage)) show(ui.stage);
 }
 
 /* ---------- the floating Hoot of the desktop app ---------- */
@@ -859,6 +881,7 @@ function publish() {
 const COMMANDS = {
   poke: ['plan', () => pokeHoot()],
   wear: [null, ({ slot, item }) => wear(slot, item)],
+  met: ['welcome', () => meet()],
   friend: [null, (change) => befriend(change)],
   you: [null, (you) => callMe(you)],
   played: [null, (kind) => played(kind)],
@@ -954,7 +977,7 @@ try {
   showHoot();
   wire();
   if (desktop) connectDesktop();
-  show('plan');
+  show(isNew(store.doc) ? 'welcome' : 'plan');
 } catch (err) {
   banner(`Could not open your study log. ${err.message}`);
 }
