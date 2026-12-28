@@ -90,6 +90,18 @@ try {
   const first = await until('a block runs', async () => /^\d+:\d\d$/.test(await clock()) && await clock());
   await until('the clock moves', async () => await clock() !== first);
 
+  await until('the thing recogniser answers', async () => {
+    const answer = await full.run(`new Promise((done) => {
+      const worker = new Worker('/held-worker.js', { type: 'module' });
+      worker.onmessage = ({ data }) => { worker.terminate(); done(data); };
+      worker.onerror = (e) => done({ type: 'failed', message: e.message });
+      const { buffer } = new Uint8ClampedArray(384 * 384 * 4).fill(128);
+      worker.postMessage({ pixels: buffer }, [buffer]);
+    })`);
+    assert.equal(answer.type, 'held', answer.message);
+    return answer.sure > 0;
+  }, 40_000);
+
   const place = () => friend.run('[screenX, screenY, innerWidth, innerHeight, screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight]');
   const before = await place();
   const [x, y] = await friend.run(`(() => { const r = document.querySelector('.owl').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
