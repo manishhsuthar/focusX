@@ -130,7 +130,7 @@ function openSky() {
   sky.showInactive();
 }
 
-const closeSky = () => setTimeout(() => { if (!flight) sky.hide(); }, 200);
+const closeSky = () => setTimeout(() => { if (!flight && !quitting) sky.hide(); }, 200);
 
 function showFull(page) {
   if (page) full.webContents.send('command', { name: 'page', value: page });
@@ -152,11 +152,13 @@ async function leave() {
   await Promise.race([new Promise((done) => ipcMain.once('left', done)), sleep(2500)]);
   quitting = true;
   app.quit();
+  setTimeout(() => app.exit(), 3000);      // everything is saved, so nothing may keep the app open now
 }
 
 /* ---------- messages ---------- */
 
-const on = (channel, from, fn) => ipcMain.on(channel, (event, value) => { if (event.sender === from()?.webContents) fn(value); });
+// While quitting, the windows close one after another. A late message must not reach one that is already gone.
+const on = (channel, from, fn) => ipcMain.on(channel, (event, value) => { if (!quitting && event.sender === from()?.webContents) fn(value); });
 
 on('publish', () => full, (next) => {
   const before = state;
@@ -255,7 +257,6 @@ else {
     makeOwl();
     makeSky();
     makeFull();
-    screen.on('display-metrics-changed', place);
-    screen.on('display-removed', place);
+    for (const change of ['display-metrics-changed', 'display-removed']) screen.on(change, () => { if (!quitting) place(); });
   });
 }
