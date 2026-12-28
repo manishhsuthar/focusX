@@ -47,7 +47,7 @@ export function welcome({ friend, you, befriend, callMe, done }) {
     nodes: [h('h1', {}, 'Welcome! Who will ', h('mark', {}, 'study'), ' with you?'),
       h('p', { class: 'soft' }, 'Your friend stays on the screen, notices when you drift away and helps you come back.'),
       picker.cards, h('form', { class: 'hello', onsubmit: (e) => { e.preventDefault(); done(); } }, picker.name, yourName(you, callMe),
-        h('div', { class: 'row' }, h('button', { class: 'main', 'data-icon': 'go' }, 'Let’s go'))),
+        h('div', { class: 'row go' }, h('button', { class: 'main', 'data-icon': 'go' }, 'Let’s go'))),
       h('p', { class: 'soft' }, 'You can change all of this later, and add hats, glasses and scarves. Everything stays on this computer.')],
     set: picker.set,
   };
