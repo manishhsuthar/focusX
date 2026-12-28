@@ -4,14 +4,35 @@ A study clock that only runs while you are really studying. Your webcam checks i
 looking at your laptop or your book. Look away for 4 seconds and the clock stops, the page turns red and an
 alarm repeats until you look back.
 
-## Start
+## Install it as an app (Linux)
+
+```
+desktop/install.sh
+```
+
+Then open your apps, search for **focusX** and click it. Only Hoot the owl appears, on top of every other window and
+on every workspace. No password is needed. It uses the `electron` package if you have it, and downloads it if not.
+
+- **Click Hoot** to start a block, pause for the washroom, park a thought, end the block, write what you remember and
+  see your break.
+- **Drag him** anywhere. He remembers the place.
+- **Look away** and he gets big and red, and the alarm rings.
+- **Report**, **Settings** and the camera set-up open in a normal window. Close it and Hoot stays.
+- **Quit** is in his panel too. A running block is saved first.
+
+Keep this folder where it is, because the app runs from it. To take it away again: `desktop/install.sh --remove`.
+Your study log stays.
+
+## Or use it in the browser
 
 ```
 python3 server.py
 ```
 
 It opens http://127.0.0.1:4747 in your browser (Chrome or Brave work best). Nothing to install.
-Stop it with Ctrl+C.
+Stop it with Ctrl+C. Use the app or a browser tab, not both at once: only one of them can have the camera.
+
+## First steps
 
 1. Add a subject and its exam date.
 2. Press Start. The first time, you show it three things: looking at the screen, at the book, and away.
@@ -34,7 +55,7 @@ poster, a photo or another person, move your seat or the laptop so that they are
 
 ## Hoot
 
-Hoot the owl sits in the corner and watches you while the camera is on. His eyes follow you.
+Hoot the owl watches you while the camera is on. In the browser he sits in the corner of the page. His eyes follow you.
 
 | You | Hoot |
 |---|---|
@@ -46,10 +67,10 @@ Hoot the owl sits in the corner and watches you while the camera is on. His eyes
 | Look away | shouts with the alarm |
 
 During a block he answers briefly and without sound. If you play with him too much, he tells you to study and
-ignores you for 3 minutes. Outside a block he sleeps with the camera off; click him to wake him up. He goes back
-to sleep after 3 minutes, or when you click him again.
+ignores you for 3 minutes. Outside a block he sleeps with the camera off. Click him to wake him up (in the app: click
+him, then Play with Hoot). He goes back to sleep after 3 minutes.
 
-**Pop out** puts him and the clock in a small window, so you can see him over a PDF or another tab. If that window
+In Chrome, **Pop out** puts him and the clock in a small window, so you can see him over a PDF or another tab. If that window
 hides behind others, right-click its title bar and choose Always on Top. You can make him calm or hide him in settings.
 
 ## YouTube guard (optional)
@@ -87,6 +108,8 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
 
 ## For developers
 
+- `desktop/` is the app. `main.js` opens a hidden full window that does all the work, and `web/widget.html`, the
+  floating Hoot, who only shows the state and passes on your clicks. They talk through `preload.cjs`.
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
 - The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
