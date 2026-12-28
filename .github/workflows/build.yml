@@ -32,7 +32,7 @@ jobs:
         run: node tests/smoke.mjs ${{ matrix.app }} pictures
       - name: Start the finished app and use it (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1366x768x24" node tests/smoke.mjs ${{ matrix.app }} pictures
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" node tests/smoke.mjs ${{ matrix.app }} pictures
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'pictures-${{ runner.os }}', path: pictures, if-no-files-found: ignore, retention-days: 7 }
