@@ -1,4 +1,5 @@
 .hoot { --dx: 0px; --dy: 0px; --fur: #5468bd; --fur-dark: color-mix(in oklab, var(--fur) 76%, #10163a); --paw: color-mix(in oklab, var(--fur) 58%, #fff); --paw-line: color-mix(in oklab, var(--fur) 52%, #10163a); --lid: var(--fur); position: fixed; right: 18px; bottom: 10px; z-index: 5; width: 150px; display: grid; justify-items: center; pointer-events: none; color: var(--ink); }
+.hoot[data-size="small"] { width: 112px; } .hoot[data-size="big"] { width: 196px; }
 .hoot > *, .hoot .under > * { pointer-events: auto; }
 .hoot .owl { border: 0; background: none; padding: 0; width: 100%; border-radius: 24px; }
 .hoot svg { display: block; width: 100%; overflow: visible; }
@@ -53,7 +54,19 @@
 .hoot .flake { fill: #fff; stroke: #b4c6e6; stroke-width: 1; opacity: 0; animation: snow 5s linear infinite; }
 @keyframes snow { 0% { transform: translate(0, -14px); opacity: 0; } 12%, 80% { opacity: 1; } 50% { transform: translate(7px, 90px); } 100% { transform: translate(-3px, 206px); opacity: 0; } }
 
-/* His wardrobe opens like one */
+/* Choosing a friend */
+.friends { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.friends button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 4px 5px; }
+.friends button small { margin: 0; }
+.friends button .hoot { position: static; width: 100%; max-width: 82px; padding: 0; pointer-events: none; }
+.swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; border: 1px solid #0003; vertical-align: -1px; }
+.mix { display: flex; align-items: center; gap: 10px; color: var(--soft); white-space: nowrap; }
+.mix .hues { flex: 1; min-width: 0; height: 14px; min-height: 0; padding: 0; border: 0; border-radius: 99px; appearance: none; cursor: pointer;
+  background: linear-gradient(90deg in oklch longer hue, oklch(0.63 0.13 0), oklch(0.63 0.13 360)); }
+.mix .hues::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid #232a45; }
+.mix .hues::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #232a45; }
+
+/* The wardrobe opens like one */
 .wardrobe { position: relative; display: grid; gap: 14px; perspective: 900px; overflow: hidden; }
 .wardrobe .shelf { display: grid; gap: 6px; }
 .wardrobe .door { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #8a5a34, #a87045 45%, #8a5a34); border: 3px solid #6b4324; border-radius: 6px; pointer-events: none; animation: open 0.9s 0.15s ease-in-out both; }
@@ -166,4 +179,4 @@ body.popped.alarm .hoot { width: min(78vw, 62vh); color: #fff; }
 @media (max-width: 760px) { .hoot { width: 88px; } .hoot .say { font-size: 13px; max-width: 130px; } }
 @media (prefers-reduced-motion: reduce) { .hoot * { animation: none !important; } .wardrobe .door { display: none; } }
 @media print { .hoot { display: none; } }
-.desktop .hoot { display: none; }     /* in the desktop app he floats in a window of his own */
+.desktop body > .hoot { display: none; }     /* in the desktop app he floats in a window of his own */

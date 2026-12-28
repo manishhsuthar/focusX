@@ -34,7 +34,7 @@ cat > "$entry" <<END
 [Desktop Entry]
 Type=Application
 Name=focusX
-Comment=Study with Hoot, the owl who watches over you
+Comment=Study with a small friend who watches over you
 Exec="$here/focusx"
 Icon=focusx
 Terminal=false

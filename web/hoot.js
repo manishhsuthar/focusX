@@ -129,7 +129,8 @@ export class Hoot {
     this.popButton = h('button', { class: 'pop quiet', type: 'button', onclick: () => this.popOut() }, 'Pop out');
     this.popButton.hidden = !('documentPictureInPicture' in window);
     this.time = h('strong', { class: 'pop-time' });
-    this.el = h('aside', { class: 'hoot', 'aria-label': 'Hoot, your study owl' }, this.bubble, this.button, this.time, h('div', { class: 'under' }, this.eyeNote, this.popButton));
+    this.el = h('aside', { class: 'hoot', 'aria-label': 'Your study friend' }, this.bubble, this.button, this.time, h('div', { class: 'under' }, this.eyeNote, this.popButton));
+    this.name = 'Hoot';
     this.turn = {};
     this.base = null;
     this.set('sleep');
@@ -181,7 +182,7 @@ export class Hoot {
     this.el.style.setProperty('--dy', `${(clamp((y - 0.5) * 2.6) * 9).toFixed(1)}px`);
   }
 
-  /** Everything another window needs to show the same owl. */
+  /** Everything another window needs to show the same friend. */
   get state() {
     const { style, dataset, hidden } = this.el;
     return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
@@ -193,6 +194,12 @@ export class Hoot {
     dress(this.el, look);
   }
 
+  meet(name) {
+    if (name === this.name) return;
+    this.name = name;
+    this.watching(!this.eyeNote.hidden);
+  }
+
   /** Says something for a while, unless he is busy reacting. */
   greet(text) {
     if (this.timer) return;
@@ -202,7 +209,7 @@ export class Hoot {
 
   watching(on) {
     this.eyeNote.hidden = !on;
-    this.button.setAttribute('aria-label', on ? 'Let Hoot sleep and turn the camera off' : 'Wake Hoot and turn the camera on');
+    this.button.setAttribute('aria-label', on ? `Let ${this.name} sleep and turn the camera off` : `Wake ${this.name} and turn the camera on`);
   }
 
   clock(text, alarm) {
@@ -216,7 +223,7 @@ export class Hoot {
     this.pop = await documentPictureInPicture.requestWindow({ width: 230, height: 300 });
     const doc = this.pop.document;
     doc.head.append(...['style.css', 'hoot.css'].map((file) => h('link', { rel: 'stylesheet', href: new URL(file, location.href).href })));
-    doc.title = 'Hoot';
+    doc.title = this.name;
     doc.body.className = 'popped';
     doc.body.append(this.el);
     this.popButton.textContent = 'Put back';

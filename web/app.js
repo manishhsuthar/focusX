@@ -9,6 +9,7 @@ import { greeting, isLate, lookFor, nextExam, outfitFrom, partOfDay } from './lo
 import { dayKey, daysUntil, totals } from './stats.js';
 import { renderReport } from './report.js';
 import { renderSetup } from './setup.js';
+import { FRIENDS, changeFriend, cleanName, friendFrom } from './friends.js';
 
 const DEFAULTS = {
   breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, buddy: 'on',
@@ -87,6 +88,13 @@ export async function save() {
   return store.saving;
 }
 
+let soon = 0;
+/** For things that change many times a second, such as a name you are typing or the colour slider. */
+function saveSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(() => { soon = 0; save(); }, 400);
+}
+
 async function loadLog() {
   const { status, body } = await api('data');
   if (status !== 200) throw new Error(body.error);
@@ -148,7 +156,7 @@ function look(now, sample) {
   if (!calibration && camera.state === 'on') playTick(now, sample);
 }
 
-/* ---------- Hoot ---------- */
+/* ---------- Hoot, or the friend you chose ---------- */
 
 const PLAY_LIMIT = 3 * 60_000;   // outside a block Hoot goes back to sleep by himself, so the camera is never left on
 const quietMood = () => (rest ? 'rest' : camera.state === 'on' ? 'calm' : 'sleep');
@@ -182,18 +190,35 @@ let greeted = '';
 /** Clothes and greeting follow the clock, so they also change while focusX stays open. */
 function dressHoot(now) {
   if (!store.doc) return;
+  const { kind, name, size } = friendFrom(store.doc.settings.friend);
+  hoot.meet(name);
   const exam = nextExam(store.doc.subjects, now);
-  hoot.dress(lookFor(outfitFrom(store.doc.settings.outfit), now, { exam, asleep: hoot.base === 'sleep', studying: !!block }));
+  hoot.dress({ ...lookFor(outfitFrom(store.doc.settings.outfit), now, { exam, asleep: hoot.base === 'sleep', studying: !!block }), kind, size });
   const hour = isLate(now) ? 'late' : partOfDay(now);
   if (block || ui.stage !== 'plan' || greeted === hour) return;
   greeted = hour;
-  hoot.greet(greeting(now, exam) + (desktop && hour !== 'late' ? ' Click me to start.' : ''));
+  hoot.greet(greeting(now, exam, cleanName(store.doc.settings.you)) + (desktop && hour !== 'late' ? ' Click me to start.' : ''));
 }
 
 function wear(slot, item) {
   store.doc.settings.outfit = { ...outfitFrom(store.doc.settings.outfit), [slot]: item };
   dressHoot(Date.now());
-  save();
+  saveSoon();
+}
+
+/** Another character, name or size for your study friend. */
+function befriend(change) {
+  const { settings } = store.doc;
+  settings.friend = changeFriend(friendFrom(settings.friend), change);
+  dressHoot(Date.now());
+  if (change.kind && !block) hoot.greet(`${FRIENDS[settings.friend.kind].call} I am ${settings.friend.name}.`);
+  saveSoon();
+  return settings.friend;
+}
+
+function callMe(you) {
+  store.doc.settings.you = cleanName(you);
+  saveSoon();
 }
 
 /** Outside a block, a click wakes Hoot (camera on) or lets him sleep (camera off). */
@@ -793,7 +818,7 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, outfit: outfitFrom(store.doc.settings.outfit), wear, refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, refresh: () => openPage('setup') });
   if (page === 'study' && ui.stage === 'plan') show('plan');
 }
 
@@ -821,7 +846,7 @@ function publish() {
       title: $('review-title').textContent, text: $('review-text').textContent, cause: meta.record.cause ?? null,
       causes: meta.record.distractions.length ? Object.entries(CAUSES).map(([value, label]) => ({ value, label })) : [],
     } : null,
-    outfit: outfitFrom(store.doc.settings.outfit),
+    outfit: outfitFrom(store.doc.settings.outfit), friend: friendFrom(store.doc.settings.friend), you: store.doc.settings.you ?? '',
     rest: stage === 'break' ? { what: $('break-what').textContent, title: $('idea-title').textContent, text: $('idea-text').textContent } : null,
   };
   const text = JSON.stringify(next);
@@ -834,6 +859,8 @@ function publish() {
 const COMMANDS = {
   poke: ['plan', () => pokeHoot()],
   wear: [null, ({ slot, item }) => wear(slot, item)],
+  friend: [null, (change) => befriend(change)],
+  you: [null, (you) => callMe(you)],
   played: [null, (kind) => played(kind)],
   pick: ['plan', ({ subjectId = ui.subjectId, minutes = ui.minutes }) => { Object.assign(ui, { subjectId, minutes }); renderPlan(); }],
   topic: ['plan', (text) => { $('topic').value = text; }],
@@ -853,6 +880,7 @@ const COMMANDS = {
     finish();
     closeCalibration(false);
     camera.stop();
+    if (soon) { clearTimeout(soon); save(); }
     await store.saving;
     desktop.left();
   }],

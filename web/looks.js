@@ -63,14 +63,17 @@ export function lookFor(outfit, now, { exam = null, asleep = false, studying = f
 }
 
 const HELLO = {
-  morning: 'Good morning! Hardest topic first.', afternoon: 'Good afternoon! Ready for a block?', evening: 'Good evening! Time to revise.', night: 'Hello, night owl! One calm block?',
+  morning: ['Good morning', 'Hardest topic first.'], afternoon: ['Good afternoon', 'Ready for a block?'], evening: ['Good evening', 'Time to revise.'], night: ['Hello', 'One calm block?'],
 };
 
-export function greeting(now, exam) {
+/** you: your name, if you gave one. */
+export function greeting(now, exam, you = '') {
+  const to = (hello) => `${hello}${you ? `, ${you}` : ''}!`;
   if (exam?.days === 0) return `${exam.name} exam today. You are ready!`;
   if (isLate(now)) return 'It is late. Sleep helps you remember.';
   if (exam?.days === 1) return `${exam.name} exam tomorrow. Revise, then sleep early.`;
-  if (dateNumber(now) === 1225) return 'Merry Christmas!';
-  if (dateNumber(now) === 101) return 'Happy New Year!';
-  return HELLO[partOfDay(now)] + (exam && exam.days <= 14 ? ` ${exam.days} days to ${exam.name}.` : '');
+  if (dateNumber(now) === 1225) return to('Merry Christmas');
+  if (dateNumber(now) === 101) return to('Happy New Year');
+  const [hello, tip] = HELLO[partOfDay(now)];
+  return `${to(hello)} ${tip}` + (exam && exam.days <= 14 ? ` ${exam.days} days to ${exam.name}.` : '');
 }

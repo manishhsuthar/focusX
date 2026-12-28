@@ -45,6 +45,7 @@ test('the greeting knows the hour and the next exam', () => {
   assert.match(greeting(at(3, 12, 23), nextExam(subjects, at(3, 12, 23))), /today/);
   assert.match(greeting(at(3, 10, 23, 30), exam), /late/);
   assert.equal(greeting(at(12, 25, 10), null), 'Merry Christmas!');
+  assert.match(greeting(at(3, 10, 9), exam, 'Asha'), /^Good morning, Asha! /);
   assert.equal(greeting(at(1, 1, 10), null), 'Happy New Year!');
   assert.equal(nextExam([], at(3, 10, 9)), null);
 });

@@ -111,7 +111,7 @@ function makeFull() {
 
 function makeOwl() {
   owl = new BrowserWindow({
-    width: size.w, height: size.h, show: false, title: 'Hoot', icon: ICON, webPreferences: web,
+    width: size.w, height: size.h, show: false, title: 'focusX friend', icon: ICON, webPreferences: web,
     frame: false, transparent: true, hasShadow: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     alwaysOnTop: true, skipTaskbar: true, type: 'toolbar',       // a toolbar stays out of Alt+Tab and the dock
   });
@@ -126,7 +126,7 @@ function makeOwl() {
 
 function makeSky() {
   sky = new BrowserWindow({
-    width: 400, height: 300, show: false, title: 'Hoot in the air', webPreferences: web,
+    width: 400, height: 300, show: false, title: 'focusX in the air', webPreferences: web,
     frame: false, transparent: true, hasShadow: false, resizable: false, focusable: false, alwaysOnTop: true, skipTaskbar: true, type: 'toolbar',
   });
   sky.setIgnoreMouseEvents(true);

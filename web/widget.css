@@ -7,6 +7,8 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 
 .widget .hoot { position: static; width: 158px; padding: 6px 14px 4px; pointer-events: auto; }
 .widget .hoot .owl { width: 128px; cursor: grab; touch-action: none; }
+.widget .hoot[data-size="small"] .owl { width: 94px; }
+.widget .hoot[data-size="big"] { width: 198px; } .widget .hoot[data-size="big"] .owl { width: 168px; }
 .widget.away #stack { opacity: 0; }      /* he is in the sky window now */
 .widget.away .hoot .owl { cursor: grabbing; }
 .top-half .hoot .say { order: 1; margin: 6px 0 0; }      /* up there his words come below, so he does not jump when he talks */
@@ -17,8 +19,8 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 .widget .pill i { width: 8px; height: 8px; border-radius: 50%; background: #0aac23; }
 .widget .pill.stopped { color: var(--soft); }
 
-.widget.ringing .hoot { width: 262px; padding: 16px 20px; border-radius: 28px; animation: ring 0.9s steps(1) infinite; }
-.widget.ringing .hoot .owl { width: 210px; }
+.widget.ringing #owl { width: 262px; padding: 16px 20px; border-radius: 28px; animation: ring 0.9s steps(1) infinite; }
+.widget.ringing #owl .owl { width: 210px; }
 .widget.ringing .hoot .say { background: #fff; color: #7d1510; font-size: 20px; font-weight: 700; max-width: 220px; }
 @keyframes ring { 0%, 100% { background: #b3261e; } 50% { background: #7d1510; } }
 
@@ -26,6 +28,7 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 #panel h1 { font-size: 19px; }
 #panel p { overflow-wrap: anywhere; }
 #panel button { padding: 6px 12px; }
+#panel .friends button { padding: 7px 2px 4px; }
 #panel button.main { padding: 9px 18px; }
 #panel input, #panel textarea { width: 100%; min-height: 38px; padding: 6px 10px; user-select: text; }
 #panel label, #panel .soft { color: var(--soft); }

@@ -1,8 +1,9 @@
 // Subjects and settings page.
 import { h } from './dom.js';
-import { wardrobe } from './wardrobe.js';
+import { LONGEST_NAME } from './friends.js';
+import { friendPicker, wardrobe } from './wardrobe.js';
 
-export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, outfit, wear, refresh }) {
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, outfit, wear, friend, befriend, callMe, refresh }) {
   const s = doc.settings;
   const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
   const number = (key, min, max) => h('input', {
@@ -24,12 +25,16 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
   } }, h('label', {}, 'Subject', h('input', { name: 'name', required: true, maxLength: 40, autocomplete: 'off' })),
   h('label', {}, 'Exam date', h('input', { name: 'exam', type: 'date' })), h('button', { class: 'main' }, 'Add subject'));
 
+  const picker = friendPicker(friend, (change) => picker.set(befriend(change)));
+
   page.replaceChildren(
     h('section', { class: 'group' }, h('h1', {}, 'Subjects'),
       rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Exam date', 'Daily goal (min)', ''].map((t) => h('th', {}, t)))), h('tbody', {}, rows))) : null,
       form, h('p', { class: 'hint' }, 'Removing a subject keeps its past study time in the report.')),
-    h('section', { class: 'group' }, h('h1', {}, 'Dress up Hoot'), wardrobe(outfit, wear),
-      h('p', { class: 'hint' }, '"By the day" lets him choose: a red scarf and a Santa hat at Christmas, a graduation cap on exam day, a nightcap when he sleeps at night.')),
+    h('section', { class: 'group' }, h('h1', {}, 'Your study friend'), picker.cards, h('div', { class: 'inline' }, picker.name,
+      h('label', { class: 'field' }, 'Your own name (optional)', h('input', { value: s.you ?? '', maxLength: LONGEST_NAME, autocomplete: 'off', oninput: (e) => callMe(e.target.value) }))),
+      wardrobe(outfit, wear, { size: friend.size, resize: (size) => befriend({ size }) }),
+      h('p', { class: 'hint' }, '"By the day" follows the calendar: a red scarf and a Santa hat at Christmas, a graduation cap on exam day, a nightcap when your friend sleeps at night.')),
     h('section', {}, h('h1', { style: 'margin-bottom:16px' }, 'Settings'),
       h('div', { class: 'setting' }, h('span', {}, 'Camera set-up', h('small', {}, doc.calibration
         ? `Last done ${new Date(doc.calibration.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Redo it when you move your laptop, book or chair.`
@@ -43,7 +48,7 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
       setting('Alarm when you look away', 'Repeats until you look back. Loud gets louder the longer you are away.',
         h('select', { onchange: change(s, 'alarm') }, Object.entries({ loud: 'Loud', soft: 'Soft', off: 'Off' }).map(([v, name]) => h('option', { value: v, selected: s.alarm === v }, name)))),
       h('div', { class: 'setting' }, h('span', {}, 'Hear the alarm', h('small', {}, 'Set your laptop volume so you cannot ignore it.')), h('button', { onclick: testAlarm }, 'Test alarm')),
-      setting('Hoot the owl', 'Calm: only watches you while you study, and plays in breaks.',
+      setting('How lively your friend is', 'Calm: only watches you while you study, and plays in breaks.',
         h('select', { onchange: (e) => { s.buddy = e.target.value; save(); showHoot(); } }, Object.entries({ on: 'Reacts to me', calm: 'Calm', off: 'Hidden' }).map(([v, name]) => h('option', { value: v, selected: s.buddy === v }, name)))),
       setting('Short break (minutes)', null, number('breakMin', 2, 30)),
       setting('Long break (minutes)', null, number('longBreakMin', 5, 60)),

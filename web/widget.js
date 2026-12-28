@@ -1,7 +1,7 @@
 // The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
 import { choices, h } from './dom.js';
 import { draw, dress } from './hoot.js';
-import { wardrobe } from './wardrobe.js';
+import { friendPicker, wardrobe } from './wardrobe.js';
 
 const { desktop } = window;
 const $ = (id) => document.getElementById(id);
@@ -16,10 +16,10 @@ let lastNote = '';
 let worn = '';
 let space = 700;                 // free height on the screen, Hoot included
 
-/* ---------- the owl ---------- */
+/* ---------- Hoot, or the friend you chose ---------- */
 
 const bubble = h('p', { class: 'say', role: 'status', hidden: true });
-const button = h('button', { class: 'owl', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Hoot. Open the focusX menu' }, draw());
+const button = h('button', { class: 'owl', type: 'button', 'aria-expanded': 'false' }, draw());
 const time = h('span');
 const camera = h('i', { title: 'Camera on' });
 const pill = h('div', { class: 'pill', hidden: true }, camera, time);
@@ -139,7 +139,7 @@ const PANELS = {
     const play = h('button', { class: 'quiet', type: 'button', onclick: () => send('poke') });
     return {
       nodes: [h('h1', {}, 'What are you studying now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
-      update({ plan, camera: cam }) {
+      update({ plan, camera: cam, friend }) {
         subjects.set(plan.subjects, plan.subjectId, (id) => send('pick', { subjectId: id }));
         lengths.set(plan.lengths, plan.minutes, (minutes) => { start.textContent = `Start ${minutes} min`; send('pick', { minutes }); });
         if (!plan.subjects.length && !add.dataset.seen) { add.hidden = false; add.dataset.seen = '1'; }
@@ -147,7 +147,7 @@ const PANELS = {
         start.textContent = plan.busy ? 'Starting camera…' : `Start ${plan.minutes} min`;
         start.disabled = plain.disabled = plan.busy || !plan.subjects.length;
         hint.hidden = plan.ready;
-        play.textContent = cam === 'on' ? 'Let Hoot sleep (camera off)' : 'Play with Hoot (camera on)';
+        play.textContent = cam === 'on' ? `Let ${friend.name} sleep (camera off)` : `Play with ${friend.name} (camera on)`;
         play.disabled = cam === 'starting';
       },
     };
@@ -204,17 +204,21 @@ const PANELS = {
   },
 };
 
-PANELS.wardrobe = () => ({
-  nodes: [h('h1', {}, 'Dress up Hoot'), wardrobe(state.outfit, (slot, item) => send('wear', { slot, item })),
-    h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => { dressing = false; render(); } }, 'Done'))],
-  update() {},
-});
+PANELS.wardrobe = () => {
+  const picker = friendPicker(state.friend, (change) => send('friend', change));
+  const clothing = wardrobe(state.outfit, (slot, item) => send('wear', { slot, item }), { size: state.friend.size, resize: (size) => send('friend', { size }) });
+  return {
+    nodes: [h('h1', {}, 'Your study friend'), picker.cards, picker.name, clothing,
+      h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => { dressing = false; render(); } }, 'Done'))],
+    update({ friend }) { picker.set(friend); },
+  };
+};
 
 const note = h('p', { class: 'note', role: 'alert', hidden: true });
 const reload = h('button', { type: 'button', hidden: true, onclick: () => send('reload') }, 'Reload');
 const today = h('span');
 const report = h('button', { type: 'button', class: 'quiet', onclick: () => open('report') }, 'Report');
-const clothes = h('button', { type: 'button', class: 'quiet', onclick: () => { dressing = true; render(); panel.scrollTop = 0; } }, 'Dress up');
+const clothes = h('button', { type: 'button', class: 'quiet', onclick: () => { dressing = true; render(); panel.scrollTop = 0; } }, 'Change look');
 const settings = h('button', { type: 'button', class: 'quiet', onclick: () => open('setup') }, 'Settings');
 const foot = h('div', { class: 'foot' }, today, clothes, report, settings,
   h('button', { type: 'button', class: 'quiet', onclick: () => open('study') }, 'Full window'), h('button', { type: 'button', class: 'quiet', onclick: () => send('quit') }, 'Quit'));
@@ -248,7 +252,8 @@ function render() {
   today.textContent = state.today;
   today.hidden = !state.today;
 
-  const { hoot, quake } = state;
+  const { hoot, quake, friend } = state;
+  if (document.title !== friend.name) { document.title = friend.name; button.setAttribute('aria-label', `${friend.name}. Open the focusX menu`); }
   if (quake && quake.id !== lastQuake) {
     lastQuake = quake.id;
     if (!flying && !press && panel.hidden && !state.alarm) { jolt = { power: quake.power, dir: quake.dir }; lift(null); }
