@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const file = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const names = (text, pattern) => new Set([...text.matchAll(pattern)].map((m) => m[1]));
+
+test('every button on the floating Hoot has something behind it', () => {
+  const sent = names(file('web/widget.js'), /send\('(\w+)'/g);
+  const table = file('web/app.js').match(/const COMMANDS = \{([\s\S]*?)\n\};/)[1];
+  const known = names(table, /^  (\w+): \[/gm);
+  const desktop = names(file('desktop/main.js'), /name === '(\w+)'/g);
+  assert.ok(sent.size >= 10);
+  assert.deepEqual([...sent].filter((name) => !known.has(name) && !desktop.has(name)), []);
+});
+
+test('both ends of the bridge use the same channels', () => {
+  const bridge = file('desktop/preload.cjs');
+  const main = file('desktop/main.js');
+  for (const channel of names(bridge, /send\('(\w+)'\)/g)) {
+    assert.ok(main.includes(`on('${channel}'`) || main.includes(`once('${channel}'`), channel);
+  }
+  for (const channel of names(bridge, /listen\('(\w+)'\)/g)) assert.ok(main.includes(`send('${channel}'`), channel);
+});
