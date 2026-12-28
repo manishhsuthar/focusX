@@ -1,6 +1,7 @@
 // The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
 import { choices, h } from './dom.js';
-import { draw } from './hoot.js';
+import { draw, dress } from './hoot.js';
+import { wardrobe } from './wardrobe.js';
 
 const { desktop } = window;
 const $ = (id) => document.getElementById(id);
@@ -10,8 +11,9 @@ const send = desktop.command;
 let state = null;
 let stage = null;                // which panel is built
 let view = null;
-let greeting = 'Hi! Click me to start.';
+let dressing = false;            // the wardrobe is open
 let lastNote = '';
+let worn = '';
 let space = 700;                 // free height on the screen, Hoot included
 
 /* ---------- the owl ---------- */
@@ -27,7 +29,7 @@ function setOpen(open) {
   if (open && !view) return;
   panel.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  greeting = '';
+  if (!open) dressing = false;
   if (open) panel.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
   render();
 }
@@ -165,12 +167,19 @@ const PANELS = {
   },
 };
 
+PANELS.wardrobe = () => ({
+  nodes: [h('h1', {}, 'Dress up Hoot'), wardrobe(state.outfit, (slot, item) => send('wear', { slot, item })),
+    h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => { dressing = false; render(); } }, 'Done'))],
+  update() {},
+});
+
 const note = h('p', { class: 'note', role: 'alert', hidden: true });
 const reload = h('button', { type: 'button', hidden: true, onclick: () => send('reload') }, 'Reload');
 const today = h('span');
 const report = h('button', { type: 'button', class: 'quiet', onclick: () => open('report') }, 'Report');
+const clothes = h('button', { type: 'button', class: 'quiet', onclick: () => { dressing = true; render(); panel.scrollTop = 0; } }, 'Dress up');
 const settings = h('button', { type: 'button', class: 'quiet', onclick: () => open('setup') }, 'Settings');
-const foot = h('div', { class: 'foot' }, today, report, settings,
+const foot = h('div', { class: 'foot' }, today, clothes, report, settings,
   h('button', { type: 'button', class: 'quiet', onclick: () => open('study') }, 'Full window'), h('button', { type: 'button', class: 'quiet', onclick: () => send('quit') }, 'Quit'));
 
 function open(page) {
@@ -184,8 +193,10 @@ const fitPanel = () => body.style.setProperty('--room', `${Math.max(220, space -
 
 function render() {
   if (!state) return;
-  if (state.stage !== stage) {
-    stage = state.stage;
+  if (dressing && ['focus', 'review'].includes(state.stage)) dressing = false;      // back to work
+  const next = dressing ? 'wardrobe' : state.stage;
+  if (next !== stage) {
+    stage = next;
     view = PANELS[stage]();
     panel.replaceChildren(note, reload, ...view.nodes, foot);
     if (stage === 'review') { panel.hidden = false; button.setAttribute('aria-expanded', 'true'); }     // the one moment that needs an answer
@@ -196,16 +207,17 @@ function render() {
   note.hidden = !state.note;
   reload.hidden = !state.broken;
   report.hidden = settings.hidden = stage === 'focus';
+  clothes.hidden = ['focus', 'review', 'wardrobe'].includes(stage);
   today.textContent = state.today;
   today.hidden = !state.today;
 
   const { hoot } = state;
-  const say = hoot.say || (panel.hidden && stage === 'plan' ? greeting : '');
+  if (hoot.look && JSON.stringify(hoot.look) !== worn) { worn = JSON.stringify(hoot.look); dress($('owl'), hoot.look); }
   $('owl').dataset.mood = hoot.mood;
   $('owl').style.setProperty('--dx', hoot.dx);
   $('owl').style.setProperty('--dy', hoot.dy);
-  if (bubble.textContent !== say) bubble.textContent = say;
-  bubble.hidden = !say;
+  if (bubble.textContent !== hoot.say) bubble.textContent = hoot.say;
+  bubble.hidden = !hoot.say;
   time.textContent = state.time;
   camera.hidden = state.camera !== 'on';
   pill.hidden = !state.time && camera.hidden;
@@ -232,5 +244,4 @@ new ResizeObserver(() => {
 addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 // Clicking somewhere else closes the panel. The short wait ignores focus that is only lost for a blink.
 addEventListener('blur', () => setTimeout(() => { if (stage !== 'review' && !press && !document.hasFocus()) setOpen(false); }, 150));
-setTimeout(() => { greeting = ''; render(); }, 12_000);
 desktop.ready();

@@ -5,6 +5,7 @@ import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
 import { Hoot } from './hoot.js';
 import { Reactions } from './reactions.js';
+import { greeting, isLate, lookFor, nextExam, outfitFrom, partOfDay } from './looks.js';
 import { dayKey, daysUntil, totals } from './stats.js';
 import { renderReport } from './report.js';
 import { renderSetup } from './setup.js';
@@ -25,6 +26,9 @@ const IDEAS = [
   { title: 'Clear the desk', text: 'Leave only the book, water and one pen. Put the pen out of reach unless the next block needs writing.' },
   { title: 'Wash your face', text: 'Cold water, then a small snack if you are hungry.' },
 ];
+
+const BEDTIME = { title: 'Go to bed', text: 'It is late. Sleep is when your brain stores what you studied today. One more tired hour costs more than it gives.' };
+const DAYLIGHT = { title: 'Get some daylight', text: 'Open the curtains or step outside for a few minutes. Morning light wakes your brain better than your phone does.' };
 
 const { desktop } = window;   // only in the desktop app, see desktop/preload.cjs
 const store = { doc: null, saving: null, again: false, broken: false };
@@ -136,6 +140,7 @@ function onTick(now, sample) {
 }
 
 function look(now, sample) {
+  dressHoot(now);
   if (calibration) calibrationTick(now, sample);
   if (block) return blockTick(now, sample);
   if (rest) breakTick(now);
@@ -148,6 +153,25 @@ const PLAY_LIMIT = 3 * 60_000;   // outside a block Hoot goes back to sleep by h
 const quietMood = () => (rest ? 'rest' : camera.state === 'on' ? 'calm' : 'sleep');
 
 const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; };
+
+let greeted = '';
+
+/** Clothes and greeting follow the clock, so they also change while focusX stays open. */
+function dressHoot(now) {
+  if (!store.doc) return;
+  const exam = nextExam(store.doc.subjects, now);
+  hoot.dress(lookFor(outfitFrom(store.doc.settings.outfit), now, { exam, asleep: hoot.base === 'sleep', studying: !!block }));
+  const hour = isLate(now) ? 'late' : partOfDay(now);
+  if (block || ui.stage !== 'plan' || greeted === hour) return;
+  greeted = hour;
+  hoot.greet(greeting(now, exam) + (desktop && hour !== 'late' ? ' Click me to start.' : ''));
+}
+
+function wear(slot, item) {
+  store.doc.settings.outfit = { ...outfitFrom(store.doc.settings.outfit), [slot]: item };
+  dressHoot(Date.now());
+  save();
+}
 
 /** Outside a block, a click wakes Hoot (camera on) or lets him sleep (camera off). */
 async function pokeHoot() {
@@ -242,7 +266,7 @@ export function addSubject(name, exam) {
 const subjectChoices = () => subjects().map((s) => ({ value: s.id, label: s.name, note: examNote(s) }));
 
 function lengthChoices() {
-  const suggested = suggestLength(store.doc.blocks.at(-1));
+  const suggested = suggestLength(store.doc.blocks.at(-1), isLate(Date.now()));
   ui.minutes ??= suggested;
   return [...new Set([10, 15, 25, 40, 50, suggested, ui.minutes])].sort((a, b) => a - b)
     .map((m) => ({ value: m, label: `${m} min`, note: m === suggested && store.doc.blocks.length ? 'suggested' : null }));
@@ -496,6 +520,7 @@ function takeBreak() {
   $('break-what').textContent = long ? 'Long break. You have earned it.' : 'Break';
   $('break-time').textContent = clockTime(rest.start);
   ui.idea = today.length % 2 ? 0 : ui.idea + 1;
+  ui.special = isLate(Date.now()) ? BEDTIME : today.length === 1 && partOfDay(Date.now()) === 'morning' ? DAYLIGHT : null;
   renderIdea();
   renderParked();
   show('break');
@@ -503,7 +528,7 @@ function takeBreak() {
 }
 
 function renderIdea() {
-  const idea = IDEAS[ui.idea % IDEAS.length];
+  const idea = ui.special ?? IDEAS[ui.idea % IDEAS.length];
   $('idea-title').textContent = idea.title;
   $('idea-text').textContent = idea.text;
   $('breath').hidden = !idea.breathe;
@@ -541,7 +566,7 @@ function saveReview() {
 }
 
 function nextIdea() {
-  ui.idea += 1;
+  if (ui.special) ui.special = null; else ui.idea += 1;
   renderIdea();
 }
 
@@ -744,7 +769,7 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, outfit: outfitFrom(store.doc.settings.outfit), wear, refresh: () => openPage('setup') });
   if (page === 'study' && ui.stage === 'plan') show('plan');
 }
 
@@ -771,6 +796,7 @@ function publish() {
       title: $('review-title').textContent, text: $('review-text').textContent, cause: meta.record.cause ?? null,
       causes: meta.record.distractions.length ? Object.entries(CAUSES).map(([value, label]) => ({ value, label })) : [],
     } : null,
+    outfit: outfitFrom(store.doc.settings.outfit),
     rest: stage === 'break' ? { what: $('break-what').textContent, title: $('idea-title').textContent, text: $('idea-text').textContent } : null,
   };
   const text = JSON.stringify(next);
@@ -782,6 +808,7 @@ function publish() {
 /** What you can press on the floating Hoot: [stage it belongs to, action]. */
 const COMMANDS = {
   poke: ['plan', () => pokeHoot()],
+  wear: [null, ({ slot, item }) => wear(slot, item)],
   pick: ['plan', ({ subjectId = ui.subjectId, minutes = ui.minutes }) => { Object.assign(ui, { subjectId, minutes }); renderPlan(); }],
   topic: ['plan', (text) => { $('topic').value = text; }],
   subject: ['plan', ({ name, exam }) => { ui.subjectId = addSubject(name, exam).id; $('add-subject').hidden = true; renderPlan(); }],

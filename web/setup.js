@@ -1,7 +1,8 @@
 // Subjects and settings page.
 import { h } from './dom.js';
+import { wardrobe } from './wardrobe.js';
 
-export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, refresh }) {
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, outfit, wear, refresh }) {
   const s = doc.settings;
   const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
   const number = (key, min, max) => h('input', {
@@ -27,6 +28,8 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
     h('section', { class: 'group' }, h('h1', {}, 'Subjects'),
       rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Exam date', 'Daily goal (min)', ''].map((t) => h('th', {}, t)))), h('tbody', {}, rows))) : null,
       form, h('p', { class: 'hint' }, 'Removing a subject keeps its past study time in the report.')),
+    h('section', { class: 'group' }, h('h1', {}, 'Dress up Hoot'), wardrobe(outfit, wear),
+      h('p', { class: 'hint' }, '"By the day" lets him choose: a red scarf and a Santa hat at Christmas, a graduation cap on exam day, a nightcap when he sleeps at night.')),
     h('section', {}, h('h1', { style: 'margin-bottom:16px' }, 'Settings'),
       h('div', { class: 'setting' }, h('span', {}, 'Camera set-up', h('small', {}, doc.calibration
         ? `Last done ${new Date(doc.calibration.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Redo it when you move your laptop, book or chair.`
