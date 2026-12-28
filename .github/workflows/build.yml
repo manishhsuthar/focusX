@@ -15,9 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, app: dist/win-unpacked/focusX.exe }
-          - { os: ubuntu-latest, app: dist/linux-unpacked/focusx }
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -27,12 +25,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
-      - name: Start the finished app and use it (Windows)
+      - name: Install it and use it like a new user (Windows)
         if: runner.os == 'Windows'
-        run: node tests/smoke.mjs ${{ matrix.app }} pictures
-      - name: Start the finished app and use it (Linux)
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/focusX-*.exe) -ArgumentList '/S' -Wait
+          node tests/smoke.mjs "$env:LOCALAPPDATA/Programs/focusX/focusX.exe" pictures
+      - name: Install it and use it like a new user (Linux)
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" node tests/smoke.mjs ${{ matrix.app }} pictures
+        run: |
+          sudo apt-get install -y ./dist/focusX-*.deb
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" node tests/smoke.mjs /opt/focusX/focusx pictures
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'pictures-${{ runner.os }}', path: pictures, if-no-files-found: ignore, retention-days: 7 }

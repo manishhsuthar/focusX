@@ -15,7 +15,7 @@ if (pictures) mkdirSync(pictures, { recursive: true });
 
 const app = spawn(path.resolve(exe), [
   `--remote-debugging-port=${DEBUG}`, `--user-data-dir=${path.join(home, 'profile')}`, '--use-fake-device-for-media-stream', '--mute-audio',
-  ...(process.platform === 'linux' ? ['--no-sandbox', '--ozone-platform=x11'] : []),
+  ...(process.platform === 'linux' ? ['--ozone-platform=x11'] : []),
 ], { env: { ...process.env, FOCUSX_PORT: PORT, FOCUSX_DATA: path.join(home, 'data') }, stdio: 'inherit' });
 const ended = new Promise((done) => app.once('exit', done));
 
