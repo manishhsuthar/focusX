@@ -168,6 +168,7 @@
 
 body.alarm .hoot { width: 230px; }
 .hoot .say[data-icon]::before { margin-right: 6px; vertical-align: -0.25em; }
+body.alarm .hoot .cam-note, body.alarm .hoot .pop { color: #fff; }
 body.alarm .hoot .say { background: #fff; color: #7d1510; font-weight: 650; font-size: 17px; }
 #page-report:not([hidden]) ~ .hoot, #page-setup:not([hidden]) ~ .hoot { width: 104px; }
 

@@ -106,6 +106,7 @@ body.focusing .top nav { visibility: hidden; }
 body.alarm { animation: alarm 1s steps(1) infinite; }
 @keyframes alarm { 0%, 100% { background: #b3261e; } 50% { background: #7d1510; } }
 body.alarm, body.alarm .clock, body.alarm .status, body.alarm .what, body.alarm .what span, body.alarm .legend, body.alarm .margin, body.alarm button.quiet { color: #fff; }
+body.alarm .row button:not(.quiet) { color: var(--ink); }      /* these keep their own paper */
 body.alarm .status { font-size: clamp(30px, 5vw, 52px); line-height: 1.15; }
 body.alarm .status i { color: #fff; font-size: 1em; } body.alarm .sheet { background: none; } body.alarm .sheet::before { border-color: #fff; }
 
