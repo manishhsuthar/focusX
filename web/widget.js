@@ -1,0 +1,236 @@
+// The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
+import { choices, h } from './dom.js';
+import { draw } from './hoot.js';
+
+const { desktop } = window;
+const $ = (id) => document.getElementById(id);
+const { body } = document;
+const panel = $('panel');
+const send = desktop.command;
+let state = null;
+let stage = null;                // which panel is built
+let view = null;
+let greeting = 'Hi! Click me to start.';
+let lastNote = '';
+let space = 700;                 // free height on the screen, Hoot included
+
+/* ---------- the owl ---------- */
+
+const bubble = h('p', { class: 'say', role: 'status', hidden: true });
+const button = h('button', { class: 'owl', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Hoot. Open the focusX menu' }, draw());
+const time = h('span');
+const camera = h('i', { title: 'Camera on' });
+const pill = h('div', { class: 'pill', hidden: true }, camera, time);
+$('owl').append(bubble, button, pill);
+
+function setOpen(open) {
+  if (open && !view) return;
+  panel.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  greeting = '';
+  if (open) panel.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
+  render();
+}
+
+// Drag him anywhere. A press that does not move is a click.
+let press = null;
+button.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  press = { x: e.screenX, y: e.screenY, moved: false };
+  button.setPointerCapture(e.pointerId);
+});
+button.addEventListener('pointermove', (e) => {
+  if (!press) return;
+  const [dx, dy] = [e.screenX - press.x, e.screenY - press.y];
+  if (!press.moved) {
+    if (Math.hypot(dx, dy) < 5) return;
+    press.moved = true;
+    body.classList.add('dragging');
+    desktop.drag({ phase: 'start' });
+  }
+  desktop.drag({ phase: 'move', dx, dy });
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  button.addEventListener(type, () => {
+    if (press?.moved) desktop.drag({ phase: 'end' });
+    body.classList.remove('dragging');
+    setTimeout(() => { press = null; });      // the click event comes right after this one
+  });
+}
+button.addEventListener('click', () => { if (!press?.moved) setOpen(panel.hidden); });
+
+/* ---------- the panel, one for each stage ---------- */
+
+/** Chips that are only rebuilt when something changed, so they keep the keyboard focus. */
+function chipRow(name) {
+  const box = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': name });
+  let last = '';
+  const key = (options, value) => JSON.stringify([options, value]);
+  return {
+    box,
+    set(options, value, pick) {
+      if (key(options, value) === last) return;
+      last = key(options, value);
+      choices(box, options, value, (v) => { last = key(options, v); pick(v); });
+    },
+  };
+}
+
+const PANELS = {
+  plan() {
+    const subjects = chipRow('Subject');
+    const lengths = chipRow('Focus time');
+    const add = h('form', {
+      hidden: true, onsubmit: (e) => {
+        e.preventDefault();
+        const { name, exam } = e.target.elements;
+        if (!name.value.trim()) return;
+        send('subject', { name: name.value, exam: exam.value });
+        e.target.reset();
+        add.hidden = true;
+      },
+    }, h('label', {}, 'Subject', h('input', { name: 'name', required: true, maxLength: 40, autocomplete: 'off' })),
+    h('label', {}, 'Exam date', h('input', { name: 'exam', type: 'date' })), h('div', { class: 'row' }, h('button', { class: 'main' }, 'Add subject')));
+    const more = h('button', { type: 'button', class: 'quiet', onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, '+ Add subject');
+    const topic = h('input', { maxLength: 80, autocomplete: 'off', placeholder: 'Topic or chapter (optional)', 'aria-label': 'Topic or chapter', oninput: () => send('topic', topic.value) });
+    const go = (withCamera) => () => { send('start', { camera: withCamera }); setOpen(false); };
+    const start = h('button', { class: 'main', type: 'button', onclick: go(true) });
+    const plain = h('button', { class: 'quiet', type: 'button', onclick: go(false) }, 'Without camera');
+    const hint = h('p', { class: 'soft' }, 'The first start opens a window to set up the camera.');
+    const play = h('button', { class: 'quiet', type: 'button', onclick: () => send('poke') });
+    return {
+      nodes: [h('h1', {}, 'What are you studying now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
+      update({ plan, camera: cam }) {
+        subjects.set(plan.subjects, plan.subjectId, (id) => send('pick', { subjectId: id }));
+        lengths.set(plan.lengths, plan.minutes, (minutes) => { start.textContent = `Start ${minutes} min`; send('pick', { minutes }); });
+        if (!plan.subjects.length && !add.dataset.seen) { add.hidden = false; add.dataset.seen = '1'; }
+        if (document.activeElement !== topic) topic.value = plan.topic;
+        start.textContent = plan.busy ? 'Starting camera…' : `Start ${plan.minutes} min`;
+        start.disabled = plain.disabled = plan.busy || !plan.subjects.length;
+        hint.hidden = plan.ready;
+        play.textContent = cam === 'on' ? 'Let Hoot sleep (camera off)' : 'Play with Hoot (camera on)';
+        play.disabled = cam === 'starting';
+      },
+    };
+  },
+  focus() {
+    const what = h('h1');
+    const status = h('p', { class: 'soft' });
+    const pause = h('button', { type: 'button', onclick: () => { send('pause'); setOpen(false); } });
+    const text = h('input', { maxLength: 200, autocomplete: 'off', placeholder: 'Write it here, see it in the break', 'aria-label': 'Thought to park' });
+    const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (text.value.trim()) send('park', text.value); text.value = ''; setOpen(false); } },
+      h('label', {}, 'A thought that will not leave you alone?', text), h('div', { class: 'row' }, h('button', {}, 'Park it')));
+    return {
+      nodes: [what, status, h('div', { class: 'row' }, pause, h('button', { type: 'button', class: 'quiet', onclick: () => send('end') }, 'End block')), form],
+      update(s) {
+        what.textContent = s.what;
+        status.textContent = s.status;
+        pause.textContent = s.paused ? 'I am back' : 'Washroom';
+        pause.classList.toggle('main', s.paused);
+      },
+    };
+  },
+  review() {
+    const title = h('h1');
+    const text = h('p', { class: 'soft' });
+    const causes = chipRow('What pulled you away most?');
+    const why = h('div', {}, h('p', { class: 'soft' }, 'What pulled you away most?'), causes.box);
+    const recall = h('textarea', { rows: 3, maxLength: 1500, placeholder: 'Two or three lines, from memory', 'aria-label': 'What do you remember?' });
+    return {
+      nodes: [title, text, why, h('form', { onsubmit: (e) => { e.preventDefault(); send('review', recall.value); setOpen(false); } },
+        h('label', {}, 'Close the book. What do you remember?', recall), h('button', { class: 'main' }, 'Save and take a break'))],
+      update({ review }) {
+        title.textContent = review.title;
+        text.textContent = review.text;
+        why.hidden = !review.causes.length;
+        causes.set(review.causes, review.cause, (c) => send('cause', c));
+      },
+    };
+  },
+  break() {
+    const what = h('h1');
+    const clock = h('p', { class: 'big' });
+    const idea = h('h1');
+    const text = h('p', { class: 'soft' });
+    return {
+      nodes: [what, clock, idea, text, h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => send('next') }, 'Next block'),
+        h('button', { type: 'button', onclick: () => send('idea') }, 'Another idea'))],
+      update(s) {
+        what.textContent = s.rest.what;
+        clock.textContent = s.time;
+        idea.textContent = s.rest.title;
+        text.textContent = s.rest.text;
+      },
+    };
+  },
+};
+
+const note = h('p', { class: 'note', role: 'alert', hidden: true });
+const reload = h('button', { type: 'button', hidden: true, onclick: () => send('reload') }, 'Reload');
+const today = h('span');
+const report = h('button', { type: 'button', class: 'quiet', onclick: () => open('report') }, 'Report');
+const settings = h('button', { type: 'button', class: 'quiet', onclick: () => open('setup') }, 'Settings');
+const foot = h('div', { class: 'foot' }, today, report, settings,
+  h('button', { type: 'button', class: 'quiet', onclick: () => open('study') }, 'Full window'), h('button', { type: 'button', class: 'quiet', onclick: () => send('quit') }, 'Quit'));
+
+function open(page) {
+  setOpen(false);
+  send('open', page);
+}
+
+/* ---------- showing the state ---------- */
+
+const fitPanel = () => body.style.setProperty('--room', `${Math.max(220, space - $('owl').offsetHeight - 14)}px`);
+
+function render() {
+  if (!state) return;
+  if (state.stage !== stage) {
+    stage = state.stage;
+    view = PANELS[stage]();
+    panel.replaceChildren(note, reload, ...view.nodes, foot);
+    if (stage === 'review') { panel.hidden = false; button.setAttribute('aria-expanded', 'true'); }     // the one moment that needs an answer
+  }
+  view.update(state);
+  if (state.note && state.note !== lastNote) panel.hidden = false;
+  lastNote = note.textContent = state.note;
+  note.hidden = !state.note;
+  reload.hidden = !state.broken;
+  report.hidden = settings.hidden = stage === 'focus';
+  today.textContent = state.today;
+  today.hidden = !state.today;
+
+  const { hoot } = state;
+  const say = hoot.say || (panel.hidden && stage === 'plan' ? greeting : '');
+  $('owl').dataset.mood = hoot.mood;
+  $('owl').style.setProperty('--dx', hoot.dx);
+  $('owl').style.setProperty('--dy', hoot.dy);
+  if (bubble.textContent !== say) bubble.textContent = say;
+  bubble.hidden = !say;
+  time.textContent = state.time;
+  camera.hidden = state.camera !== 'on';
+  pill.hidden = !state.time && camera.hidden;
+  pill.classList.toggle('stopped', state.paused || state.alarm);
+  body.classList.toggle('ringing', state.alarm);
+}
+
+desktop.onState((next) => { state = next; render(); });
+desktop.onPlace(({ side, vert, room }) => {
+  body.classList.toggle('left', side === 'left');
+  body.classList.toggle('right', side !== 'left');
+  body.classList.toggle('top-half', vert === 'top');
+  body.classList.toggle('bottom', vert !== 'top');
+  space = room;
+  fitPanel();
+});
+body.classList.add('right', 'bottom');
+
+new ResizeObserver(() => {
+  fitPanel();
+  const { width, height } = $('stack').getBoundingClientRect();
+  desktop.size({ w: width, h: height });
+}).observe($('stack'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+// Clicking somewhere else closes the panel. The short wait ignores focus that is only lost for a blink.
+addEventListener('blur', () => setTimeout(() => { if (stage !== 'review' && !press && !document.hasFocus()) setOpen(false); }, 150));
+setTimeout(() => { greeting = ''; render(); }, 12_000);
+desktop.ready();

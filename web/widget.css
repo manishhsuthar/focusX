@@ -1,0 +1,38 @@
+/* Hoot in his own see-through window. The window is always exactly as big as #stack. */
+html, body.widget { background: transparent; overflow: hidden; height: 100%; }
+body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
+#stack { position: fixed; width: max-content; display: flex; gap: 2px; }
+.bottom #stack { bottom: 0; flex-direction: column; } .top-half #stack { top: 0; flex-direction: column-reverse; }
+.right #stack { right: 0; align-items: flex-end; } .left #stack { left: 0; align-items: flex-start; }
+
+.widget .hoot { position: static; width: 158px; padding: 6px 14px 4px; pointer-events: auto; }
+.widget .hoot .owl { width: 128px; cursor: grab; touch-action: none; }
+.widget.dragging .hoot .owl { cursor: grabbing; }
+.widget .hoot svg { pointer-events: none; }
+.widget .hoot .say { max-width: 150px; margin-bottom: 6px; box-shadow: 0 2px 8px #0005; }
+.widget .pill { display: flex; align-items: center; gap: 7px; margin-top: 2px; padding: 2px 12px; border-radius: 99px; background: var(--page); color: var(--ink); border: 1px solid var(--rule);
+  font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.widget .pill i { width: 8px; height: 8px; border-radius: 50%; background: #0aac23; }
+.widget .pill.stopped { color: var(--soft); }
+
+.widget.ringing .hoot { width: 262px; padding: 16px 20px; border-radius: 28px; animation: ring 0.9s steps(1) infinite; }
+.widget.ringing .hoot .owl { width: 210px; }
+.widget.ringing .hoot .say { background: #fff; color: #7d1510; font-size: 20px; font-weight: 700; max-width: 220px; }
+@keyframes ring { 0%, 100% { background: #b3261e; } 50% { background: #7d1510; } }
+
+#panel { width: 330px; max-height: var(--room, 560px); overflow-y: auto; scrollbar-width: thin; padding: 16px; display: grid; gap: 13px; background: var(--page); border: 1px solid var(--rule); border-radius: 16px; margin: 4px; }
+#panel h1 { font-size: 19px; }
+#panel p { overflow-wrap: anywhere; }
+#panel button { padding: 6px 12px; }
+#panel button.main { padding: 9px 18px; }
+#panel input, #panel textarea { width: 100%; min-height: 38px; padding: 6px 10px; user-select: text; }
+#panel label, #panel .soft { color: var(--soft); }
+#panel form { display: grid; gap: 9px; }
+#panel .chips { gap: 6px; }
+#panel .chips small { font-size: 12px; }
+#panel .note { background: var(--wash); border-radius: 8px; padding: 8px 10px; }
+#panel .big { font-size: 40px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
+#panel .foot { border-top: 1px solid var(--rule); padding-top: 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 0; font-size: 14px; }
+#panel .foot span { flex: 1 0 100%; color: var(--soft); }
+#panel .foot button { padding: 4px 8px; }
+#panel .foot button:first-of-type { margin-left: -8px; }
