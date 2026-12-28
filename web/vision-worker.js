@@ -8,6 +8,7 @@ import { HEIGHT, ShakeMeter, WIDTH } from './shake.js';
 const TICK_MS = 250;
 const OBJECTS_EVERY = 10;      // look for a person or a phone every 10th tick
 const STALE_MS = 4000;         // no new frame for this long: the camera stopped
+const GIVE_UP = 12;            // this many errors in a row: it will not get better
 const FROZEN_LOOKS = 20;       // a real camera always has a little noise, so this many identical pictures means it is stuck
 const files = {
   wasmLoaderPath: new URL('./vendor/mediapipe/vision_wasm_module_internal.js', import.meta.url).href,
@@ -26,6 +27,7 @@ let watching = false;
 let run = 0;                   // changes on every start/stop so old readers quit
 let count = 0;
 let stamp = 0;
+let errors = 0;
 
 async function create(Task, options) {
   self.ModuleFactory = ModuleFactory;   // the library clears this after every use
@@ -164,8 +166,11 @@ setInterval(() => {
     const sample = look(image);
     postMessage({ type: 'tick', now, sample: { t: now / 1000, shake, ...sample } });
     shake = null;
+    errors = 0;
   } catch (err) {
-    postMessage({ type: 'error', message: String(err?.message ?? err) });
+    const message = String(err?.message ?? err);
+    if (++errors < GIVE_UP) postMessage({ type: 'error', message });
+    else { watching = false; postMessage({ type: 'failed', message: `Face tracking does not work on this computer (${message.slice(0, 120)}). You can study without the camera.` }); }
   } finally {
     image.close();
   }
@@ -175,6 +180,7 @@ onmessage = async ({ data }) => {
   if (data.type === 'start') {
     const id = ++run;
     checkFrozen = data.checkFrozen;
+    errors = 0;
     sameCount = 0;
     meter.reset();
     shake = null;

@@ -216,6 +216,7 @@ function restartOnX11() {
 
 // Linux: never wait for the screen to refresh. For a covered window that can take a second, and the face tracker would wait too.
 if (process.platform === 'linux') app.commandLine.appendSwitch('disable-gpu-vsync');
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');      // face tracking needs WebGL, also on a computer without a graphics chip
 app.setAppUserModelId('io.github.manishhsuthar.focusx');      // Windows shows notices only for apps with a name
 
 if (restartOnX11()) app.exit();
