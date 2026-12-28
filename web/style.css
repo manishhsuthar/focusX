@@ -63,7 +63,7 @@ kbd { font: 600 12px/1 ui-monospace, monospace; border: 1px solid var(--rule); b
 .top nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .top nav button { border: 0; background: none; color: var(--soft); padding: 7px 13px; }
 .top nav button:hover { color: var(--ink); background: var(--wash); }
-.top nav button[aria-current] { color: var(--ink); font-weight: 700; background: var(--wash); }
+.top nav button[aria-current] { color: var(--ink); background: linear-gradient(var(--pen) 0 0) 50% calc(100% - 3px) / calc(100% - 22px) 4px no-repeat; }
 body.focusing .top nav { visibility: hidden; }
 .banner { padding: 12px 28px; background: var(--pen); color: var(--pen-ink); font-weight: 600; }
 
