@@ -6,9 +6,9 @@
 .hoot .under { display: flex; gap: 8px; align-items: center; min-height: 26px; font-size: 13px; }
 .hoot .pop { padding: 2px 8px; font-size: 13px; opacity: 0; }
 .hoot:hover .pop, .hoot .pop:focus-visible, .popped .pop { opacity: 1; }
-.hoot .cam-note { color: var(--soft); }
+.hoot .cam-note { color: var(--soft); white-space: nowrap; }
 .hoot .cam-note::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0aac23; margin-right: 5px; }
-.hoot .say { background: var(--ink); color: var(--page); border-radius: 12px; padding: 7px 12px; font-size: 14.5px; line-height: 1.3; text-align: center; max-width: 180px; margin-bottom: 4px; animation: pop 0.2s ease-out; }
+.hoot .say { background: #fbf8e9; color: #17332a; border: 2px solid #17332a; font-weight: 550; border-radius: 14px 12px 15px 5px; padding: 7px 12px; font-size: 14.5px; line-height: 1.3; text-align: center; max-width: 180px; margin-bottom: 4px; animation: pop 0.2s ease-out; }
 .hoot .pop-time { display: none; }
 @keyframes pop { from { transform: scale(0.7); opacity: 0; } }
 
@@ -69,7 +69,7 @@
 
 /* The wardrobe opens like one */
 .wardrobe { position: relative; display: grid; gap: 14px; perspective: 900px; overflow: hidden; }
-.wardrobe .shelf { display: grid; gap: 6px; }
+.shelf { display: grid; gap: 6px; }
 .wardrobe .door { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #8a5a34, #a87045 45%, #8a5a34); border: 3px solid #6b4324; border-radius: 6px; pointer-events: none; animation: open 0.9s 0.15s ease-in-out both; }
 .wardrobe .door.left { left: 0; transform-origin: left; --way: -100deg; } .wardrobe .door.right { right: 0; transform-origin: right; --way: 100deg; }
 .wardrobe .door::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: #f5c542; }

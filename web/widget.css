@@ -1,6 +1,6 @@
 /* Hoot in his own see-through window. The window is always exactly as big as #stack. */
 html, body.widget { background: transparent; overflow: hidden; height: 100%; }
-body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
+body.widget { font-size: 15.5px; line-height: 1.45; user-select: none; }
 #stack { position: fixed; width: max-content; display: flex; gap: 2px; }
 .bottom #stack { bottom: 0; flex-direction: column; } .top-half #stack { top: 0; flex-direction: column-reverse; }
 .right #stack { right: 0; align-items: flex-end; } .left #stack { left: 0; align-items: flex-start; }
@@ -14,18 +14,18 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 .top-half .hoot .say { order: 1; margin: 6px 0 0; }      /* up there his words come below, so he does not jump when he talks */
 .widget .hoot svg { pointer-events: none; }
 .widget .hoot .say { max-width: 150px; margin-bottom: 6px; box-shadow: 0 2px 8px #0005; }
-.widget .pill { display: flex; align-items: center; gap: 7px; margin-top: 2px; padding: 2px 12px; border-radius: 99px; background: var(--page); color: var(--ink); border: 1px solid var(--rule);
-  font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.widget .pill i { width: 8px; height: 8px; border-radius: 50%; background: #0aac23; }
-.widget .pill.stopped { color: var(--soft); }
+.widget .pill { display: flex; align-items: center; gap: 7px; margin-top: 2px; padding: 2px 12px; border-radius: 99px; background: #1b3029; color: #f4f1e1; border: 2px solid #a06f41;
+  font: 700 20px/1.35 var(--title); font-variant-numeric: tabular-nums; }
+.widget .pill i { width: 8px; height: 8px; border-radius: 50%; background: #6fe07f; }
+.widget .pill.stopped { color: #aebfb0; }
 
 .widget.ringing #owl { width: 262px; padding: 16px 20px; border-radius: 28px; animation: ring 0.9s steps(1) infinite; }
 .widget.ringing #owl .owl { width: 210px; }
 .widget.ringing .hoot .say { background: #fff; color: #7d1510; font-size: 20px; font-weight: 700; max-width: 220px; }
 @keyframes ring { 0%, 100% { background: #b3261e; } 50% { background: #7d1510; } }
 
-#panel { width: 330px; max-height: var(--room, 560px); overflow-y: auto; scrollbar-width: thin; padding: 16px; display: grid; gap: 13px; background: var(--page); border: 1px solid var(--rule); border-radius: 16px; margin: 4px; }
-#panel h1 { font-size: 19px; }
+#panel { width: 368px; max-height: var(--room, 560px); overflow-y: auto; scrollbar-width: thin; padding: 15px; display: grid; gap: 13px; background: var(--page); color: var(--ink); margin: 4px; }
+#panel h1 { font-size: 23px; } #panel h1[data-icon] { display: flex; align-items: center; gap: 0.4em; }
 #panel p { overflow-wrap: anywhere; }
 #panel button { padding: 6px 12px; }
 #panel .friends button { padding: 7px 2px 4px; }
@@ -36,8 +36,8 @@ body.widget { font-size: 15px; line-height: 1.45; user-select: none; }
 #panel .chips { gap: 6px; }
 #panel .chips small { font-size: 12px; }
 #panel .note { background: var(--wash); border-radius: 8px; padding: 8px 10px; }
-#panel .big { font-size: 40px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
-#panel .foot { border-top: 1px solid var(--rule); padding-top: 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 0; font-size: 14px; }
+#panel .big { font: 800 50px/0.95 var(--title); font-variant-numeric: tabular-nums; }
+#panel .foot { border-top: 2px solid var(--rule); padding-top: 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 0; font-size: 14px; }
 #panel .foot span { flex: 1 0 100%; color: var(--soft); }
 #panel .foot button { padding: 4px 8px; }
 #panel .foot button:first-of-type { margin-left: -8px; }

@@ -1,4 +1,4 @@
-import { $, h, choices, clockTime, countdown, duration, ribbon } from './dom.js';
+import { $, h, choices, clockTime, countdown, duration, ribbon, showTime } from './dom.js';
 import { Camera } from './camera.js';
 import { CALIBRATION_VERSION, DEFAULT_CALIBRATION, LOOK, createAttention, fit, middle, relearnBook, splitFor } from './attention.js';
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
@@ -13,24 +13,24 @@ import { welcome } from './wardrobe.js';
 import { FRIENDS, changeFriend, cleanName, friendFrom } from './friends.js';
 
 const DEFAULTS = {
-  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, buddy: 'on',
+  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, buddy: 'on', theme: 'auto', marker: 'sun',
 };
 export const CAUSES = {
   pen: 'Playing with pen', thoughts: 'My own thoughts', people: 'People or noise', tired: 'Tired', hard: 'Topic was hard or boring',
   laptop: 'Something on the laptop', other: 'Something else',
 };
 const IDEAS = [
-  { title: 'Washroom, then water', text: 'Go even if you only half need to, so it does not interrupt the next block. Fill your bottle on the way back.' },
-  { title: 'Walk for two minutes', text: 'Any room, any direction. Just get out of the chair.' },
-  { title: 'Look far away', text: 'Go to a window and look at the farthest thing you can see for 20 seconds. Do it three times.' },
-  { title: 'Loosen up', text: 'Roll your shoulders ten times. Turn your head slowly to each side. Shake out your hands and wrists.' },
-  { title: 'Breathe slowly', text: 'Breathe in while the bar grows, out while it shrinks. Ten rounds.', breathe: true },
-  { title: 'Clear the desk', text: 'Leave only the book, water and one pen. Put the pen out of reach unless the next block needs writing.' },
-  { title: 'Wash your face', text: 'Cold water, then a small snack if you are hungry.' },
+  { icon: 'water', title: 'Washroom, then water', text: 'Go even if you only half need to, so it does not interrupt the next block. Fill your bottle on the way back.' },
+  { icon: 'walk', title: 'Walk for two minutes', text: 'Any room, any direction. Just get out of the chair.' },
+  { icon: 'far', title: 'Look far away', text: 'Go to a window and look at the farthest thing you can see for 20 seconds. Do it three times.' },
+  { icon: 'stretch', title: 'Loosen up', text: 'Roll your shoulders ten times. Turn your head slowly to each side. Shake out your hands and wrists.' },
+  { icon: 'breathe', title: 'Breathe slowly', text: 'Breathe in while the bar grows, out while it shrinks. Ten rounds.', breathe: true },
+  { icon: 'tidy', title: 'Clear the desk', text: 'Leave only the book, water and one pen. Put the pen out of reach unless the next block needs writing.' },
+  { icon: 'water', title: 'Wash your face', text: 'Cold water, then a small snack if you are hungry.' },
 ];
 
-const BEDTIME = { title: 'Go to bed', text: 'It is late. Sleep is when your brain stores what you studied today. One more tired hour costs more than it gives.' };
-const DAYLIGHT = { title: 'Get some daylight', text: 'Open the curtains or step outside for a few minutes. Morning light wakes your brain better than your phone does.' };
+const BEDTIME = { icon: 'bed', title: 'Go to bed', text: 'It is late. Sleep is when your brain stores what you studied today. One more tired hour costs more than it gives.' };
+const DAYLIGHT = { icon: 'sun', title: 'Get some daylight', text: 'Open the curtains or step outside for a few minutes. Morning light wakes your brain better than your phone does.' };
 
 const { desktop } = window;   // only in the desktop app, see desktop/preload.cjs
 const store = { doc: null, saving: null, again: false, broken: false };
@@ -161,6 +161,12 @@ function look(now, sample) {
 
 const PLAY_LIMIT = 3 * 60_000;   // outside a block Hoot goes back to sleep by himself, so the camera is never left on
 const quietMood = () => (rest ? 'rest' : camera.state === 'on' ? 'calm' : 'sleep');
+
+/** Paper, blackboard or like the computer, and the colour of the highlighter. */
+function paintPage() {
+  const { theme, marker } = store.doc.settings;
+  Object.assign(document.documentElement.dataset, { theme, marker });
+}
 
 const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; };
 
@@ -350,8 +356,8 @@ function renderPlan() {
   choices($('subject-chips'), subjectChoices(), ui.subjectId,
     (id) => { ui.subjectId = id; });
   $('subject-chips').append(h('button', {
-    type: 'button', class: 'quiet', onclick: () => { $('add-subject').hidden = false; $('add-subject').elements.name.focus(); },
-  }, '+ Add subject'));
+    type: 'button', class: 'quiet', 'data-icon': 'add', onclick: () => { $('add-subject').hidden = false; $('add-subject').elements.name.focus(); },
+  }, 'Add subject'));
   if (!list.length) $('add-subject').hidden = false;
 
   const pick = (m) => { ui.minutes = m; $('start').textContent = `Start ${m} min`; };
@@ -511,14 +517,16 @@ function blockTick(now, sample) {
 function paint(state) {
   const stopped = block.mode === 'distracted' || !!pausedFor || state === 'off';
   const left = countdown(block.plannedSec - block.focusedSec);
-  $('clock-text').textContent = left;
+  showTime($('clock-text'), left);
   $('clock').classList.toggle('stopped', stopped);
   const alert = block.mode === 'distracted' && isDistraction(state);
   const word = !alert && isDistraction(state) ? 'glance' : state;
   $('status').classList.toggle('alert', alert);
   const text = $('status').lastElementChild;
   if (text.textContent !== WORDS[word]) text.textContent = WORDS[word];
-  $('status').firstElementChild.style.background = { screen: 'var(--s1)', timer: 'var(--s1)', book: 'var(--s3)' }[word] ?? '';
+  const dot = $('status').firstElementChild;
+  dot.dataset.icon = { screen: 'laptop', timer: 'timer', book: 'book', glance: 'eye', washroom: 'washroom', off: 'washroom', phone: 'phone', gone: 'gone', sleepy: 'sleepy' }[word] ?? 'away';
+  dot.style.color = { screen: 'var(--s1)', timer: 'var(--s1)', book: 'var(--s3)' }[word] ?? '';
   document.title = alert ? `Come back! ${left}` : pausedFor ? `Paused ${left}` : `${left} ${subjectName(meta.subjectId)}`;
   const base = block.segments.at(-1)?.[1] ?? 0;
   const live = block.heldSec ? [...block.segments, [base, base + block.heldSec, block.mode === 'returning' ? block.lastFocus : state]] : block.segments;
@@ -601,6 +609,7 @@ function takeBreak() {
 function renderIdea() {
   const idea = ui.special ?? IDEAS[ui.idea % IDEAS.length];
   $('idea-title').textContent = idea.title;
+  $('idea-title').dataset.icon = idea.icon;
   $('idea-text').textContent = idea.text;
   $('breath').hidden = !idea.breathe;
 }
@@ -609,7 +618,7 @@ function breakTick(now) {
   const left = rest.plannedSec - (now - rest.start) / 1000;
   const text = left > 0 ? countdown(left) : '0:00';
   if ($('break-clock').textContent !== text) {
-    $('break-clock').textContent = text;
+    showTime($('break-clock'), text);
     document.title = left > 0 ? `Break ${text}` : 'Break is over';
   }
   if (left <= 0 && !rest.over) {
@@ -840,7 +849,7 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, paintPage, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, refresh: () => openPage('setup') });
   if (page === 'study' && ['welcome', 'plan'].includes(ui.stage)) show(ui.stage);
 }
 
@@ -857,7 +866,7 @@ function publish() {
     stage, hoot: hoot.state, camera: camera.state, alarm: alarm.on && !calibration, paused: !!pausedFor, broken: store.broken,
     note: $('banner').hidden ? '' : $('banner').textContent,
     time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
-    playful: playful(), quake,
+    playful: playful(), quake, marker: store.doc.settings.marker,
     today: studied ? `Today: ${duration(studied)} of real focus` : '',
     what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
     plan: stage === 'plan' ? {
@@ -869,7 +878,7 @@ function publish() {
       causes: meta.record.distractions.length ? Object.entries(CAUSES).map(([value, label]) => ({ value, label })) : [],
     } : null,
     outfit: outfitFrom(store.doc.settings.outfit), friend: friendFrom(store.doc.settings.friend), you: store.doc.settings.you ?? '',
-    rest: stage === 'break' ? { what: $('break-what').textContent, title: $('idea-title').textContent, text: $('idea-text').textContent } : null,
+    rest: stage === 'break' ? { what: $('break-what').textContent, title: $('idea-title').textContent, icon: $('idea-title').dataset.icon, text: $('idea-text').textContent } : null,
   };
   const text = JSON.stringify(next);
   if (text === published) return;
@@ -974,6 +983,7 @@ function wire() {
 
 try {
   await loadLog();
+  paintPage();
   showHoot();
   wire();
   if (desktop) connectDesktop();

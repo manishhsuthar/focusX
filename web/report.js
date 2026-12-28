@@ -121,7 +121,7 @@ export function renderReport(page, doc, causes) {
       Object.entries(RANGES).map(([v, name]) => h('option', { value: v, selected: view.range === v }, name))),
     h('select', { 'aria-label': 'Subject', onchange: (e) => { view.subjectId = e.target.value; again(); } },
       h('option', { value: '' }, 'All subjects'), doc.subjects.map((s) => h('option', { value: s.id, selected: view.subjectId === s.id }, s.name))),
-    blocks.length ? h('div', { class: 'end' }, h('button', { onclick: download }, 'Download CSV'), h('button', { onclick: () => print() }, 'Print')) : null);
+    blocks.length ? h('div', { class: 'end' }, h('button', { 'data-icon': 'download', onclick: download }, 'Download CSV'), h('button', { 'data-icon': 'print', onclick: () => print() }, 'Print')) : null);
 
   if (!blocks.length) {
     page.replaceChildren(filters, h('p', { class: 'empty' }, doc.blocks.length

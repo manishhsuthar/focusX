@@ -1,6 +1,6 @@
 // Hoot, or whoever you chose to study with. This file draws moods and clothes, friends.js the characters.
 // reactions.js and app.js decide the mood, looks.js what he wears.
-import { h, svg } from './dom.js';
+import { h, showTime, svg } from './dom.js';
 import { FRIENDS, body } from './friends.js';
 import { COLOURS } from './looks.js';
 
@@ -126,7 +126,7 @@ export class Hoot {
     this.bubble = h('p', { class: 'say', role: 'status', hidden: true });
     this.eyeNote = h('small', { class: 'cam-note', hidden: true }, 'Camera on');
     this.button = h('button', { class: 'owl', type: 'button', onclick: onPoke }, draw());
-    this.popButton = h('button', { class: 'pop quiet', type: 'button', onclick: () => this.popOut() }, 'Pop out');
+    this.popButton = h('button', { class: 'pop quiet', type: 'button', 'data-icon': 'pop', onclick: () => this.popOut() }, 'Pop out');
     this.popButton.hidden = !('documentPictureInPicture' in window);
     this.time = h('strong', { class: 'pop-time' });
     this.el = h('aside', { class: 'hoot', 'aria-label': 'Your study friend' }, this.bubble, this.button, this.time, h('div', { class: 'under' }, this.eyeNote, this.popButton));
@@ -213,7 +213,7 @@ export class Hoot {
   }
 
   clock(text, alarm) {
-    this.time.textContent = text;
+    showTime(this.time, text);
     this.pop?.document.body.classList.toggle('alarm', alarm);
   }
 
@@ -222,8 +222,9 @@ export class Hoot {
     if (this.pop) return this.pop.close();
     this.pop = await documentPictureInPicture.requestWindow({ width: 230, height: 300 });
     const doc = this.pop.document;
-    doc.head.append(...['style.css', 'hoot.css'].map((file) => h('link', { rel: 'stylesheet', href: new URL(file, location.href).href })));
+    doc.head.append(...['style.css', 'icons.css', 'hoot.css'].map((file) => h('link', { rel: 'stylesheet', href: new URL(file, location.href).href })));
     doc.title = this.name;
+    Object.assign(doc.documentElement.dataset, document.documentElement.dataset);
     doc.body.className = 'popped';
     doc.body.append(this.el);
     this.popButton.textContent = 'Put back';

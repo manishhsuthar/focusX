@@ -6,16 +6,17 @@
   <title>focusX</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="icons.css">
   <link rel="stylesheet" href="hoot.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="top">
-    <strong class="brand">focusX</strong>
+    <strong class="brand">focus<mark>X</mark></strong>
     <nav aria-label="Pages">
-      <button data-page="study" aria-current="page">Study</button>
-      <button data-page="report">Report</button>
-      <button data-page="setup">Subjects and settings</button>
+      <button data-page="study" data-icon="study" aria-current="page">Study</button>
+      <button data-page="report" data-icon="report">Report</button>
+      <button data-page="setup" data-icon="settings">Subjects and settings</button>
     </nav>
   </header>
 
@@ -30,12 +31,12 @@
     <section class="entry" id="plan" hidden>
       <div class="margin"><span id="plan-time"></span></div>
       <div class="body">
-        <h1>What are you studying now?</h1>
+        <h1>What are you <mark>studying</mark> now?</h1>
         <div class="chips" id="subject-chips" role="radiogroup" aria-label="Subject"></div>
         <form id="add-subject" class="inline" hidden>
           <label>Subject <input name="name" required maxlength="40" autocomplete="off"></label>
           <label>Exam date <input name="exam" type="date"></label>
-          <button class="main">Add subject</button>
+          <button class="main" data-icon="add">Add subject</button>
         </form>
         <label class="field">Topic or chapter
           <input id="topic" maxlength="80" autocomplete="off" placeholder="Optional, but a small target is easier to stick to">
@@ -44,8 +45,8 @@
           <div class="chips" id="length-chips" role="radiogroup" aria-labelledby="length-label"></div>
         </div>
         <div class="row">
-          <button class="main big" id="start">Start</button>
-          <button class="quiet" id="start-nocam">Start without camera</button>
+          <button class="main big" id="start" data-icon="play">Start</button>
+          <button class="quiet" id="start-nocam" data-icon="camera-off">Start without camera</button>
         </div>
         <p class="hint" id="plan-hint"></p>
       </div>
@@ -56,13 +57,13 @@
       <div class="body">
         <p class="what" id="focus-what"></p>
         <button class="clock" id="clock" title="Click or press H to hide the numbers"><span id="clock-text">25:00</span></button>
-        <p class="status" id="status" aria-live="polite"><i class="dot"></i><span></span></p>
+        <p class="status" id="status" aria-live="polite"><i data-icon="eye"></i><span></span></p>
         <div class="ribbon" id="ribbon"></div>
         <div class="row">
-          <button id="washroom">Washroom <kbd>W</kbd></button>
-          <button id="park">Park a thought <kbd>P</kbd></button>
-          <button class="quiet" id="show-camera" aria-expanded="false">Show camera</button>
-          <button class="quiet" id="end">End block</button>
+          <button id="washroom" data-icon="washroom">Washroom <kbd>W</kbd></button>
+          <button id="park" data-icon="thought">Park a thought <kbd>P</kbd></button>
+          <button class="quiet" id="show-camera" data-icon="camera" aria-expanded="false">Show camera</button>
+          <button class="quiet" id="end" data-icon="end">End block</button>
         </div>
         <div id="focus-host"></div>
       </div>
@@ -81,7 +82,7 @@
           <label class="field">Close the book. What do you remember?
             <textarea id="recall" rows="3" maxlength="1500" placeholder="Two or three lines, from memory"></textarea>
           </label>
-          <div class="row"><button class="main big" id="to-break">Save and take a break</button></div>
+          <div class="row"><button class="main big" id="to-break" data-icon="coffee">Save and take a break</button></div>
         </form>
       </div>
     </section>
@@ -97,8 +98,8 @@
           <div class="breath" id="breath" hidden><i></i></div>
         </div>
         <div class="row">
-          <button class="main" id="next">Start next block</button>
-          <button id="idea-more">Another idea</button>
+          <button class="main" id="next" data-icon="play">Start next block</button>
+          <button id="idea-more" data-icon="shuffle">Another idea</button>
         </div>
         <p class="hint">Keep Reels, Shorts and chats out of the break. They are the hardest thing to come back from.</p>
         <div id="parked"></div>
@@ -130,7 +131,7 @@
     <form method="dialog" id="thought-form">
       <h2 id="thought-title">Park it here, deal with it in the break</h2>
       <input id="thought-text" maxlength="200" autocomplete="off" aria-labelledby="thought-title">
-      <div class="row"><button class="main" value="save">Park it</button><button class="quiet" value="cancel" formnovalidate>Cancel</button></div>
+      <div class="row"><button class="main" value="save" data-icon="thought">Park it</button><button class="quiet" value="cancel" formnovalidate>Cancel</button></div>
     </form>
   </dialog>
 </body>

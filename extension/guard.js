@@ -28,13 +28,13 @@
     const style = document.createElement('style');
     style.textContent = `
       .veil { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
-        background: #11151fF7; color: #e8ecf5; font: 17px/1.5 system-ui, sans-serif; }
-      .box { width: min(460px, 88vw); border-left: 2px solid #d8596b; padding: 4px 0 4px 28px; }
+        background: #1b3029f7; color: #f4f1e1; font: 17px/1.5 system-ui, sans-serif; }
+      .box { width: min(460px, 88vw); border: solid #c96f57; border-width: 0 0 0 6px; border-left-style: double; padding: 4px 0 4px 28px; }
       h1 { font-size: 27px; line-height: 1.25; font-weight: 650; margin: 0 0 8px; }
-      p { margin: 0 0 22px; color: #a9b2c7; }
+      p { margin: 0 0 22px; color: #aebfb0; }
       button { font: inherit; font-weight: 600; padding: 10px 18px; margin: 0 10px 10px 0; border-radius: 8px; cursor: pointer;
-        border: 1px solid #46506a; background: none; color: inherit; }
-      button.main { background: #8fabff; border-color: #8fabff; color: #0d1220; }
+        border: 2px solid #3b5a4d; background: none; color: inherit; }
+      button.main { background: #ffce3a; border-color: #ffce3a; color: #17332a; }
       button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }`;
     const box = document.createElement('div');
     box.className = 'box';

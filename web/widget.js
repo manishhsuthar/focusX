@@ -1,5 +1,5 @@
 // The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
-import { choices, h } from './dom.js';
+import { choices, h, showTime } from './dom.js';
 import { draw, dress } from './hoot.js';
 import { friendPicker, wardrobe, welcome } from './wardrobe.js';
 
@@ -129,16 +129,16 @@ const PANELS = {
         add.hidden = true;
       },
     }, h('label', {}, 'Subject', h('input', { name: 'name', required: true, maxLength: 40, autocomplete: 'off' })),
-    h('label', {}, 'Exam date', h('input', { name: 'exam', type: 'date' })), h('div', { class: 'row' }, h('button', { class: 'main' }, 'Add subject')));
-    const more = h('button', { type: 'button', class: 'quiet', onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, '+ Add subject');
+    h('label', {}, 'Exam date', h('input', { name: 'exam', type: 'date' })), h('div', { class: 'row' }, h('button', { class: 'main', 'data-icon': 'add' }, 'Add subject')));
+    const more = h('button', { type: 'button', class: 'quiet', 'data-icon': 'add', onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, 'Add subject');
     const topic = h('input', { maxLength: 80, autocomplete: 'off', placeholder: 'Topic or chapter (optional)', 'aria-label': 'Topic or chapter', oninput: () => send('topic', topic.value) });
     const go = (withCamera) => () => { send('start', { camera: withCamera }); setOpen(false); };
-    const start = h('button', { class: 'main', type: 'button', onclick: go(true) });
-    const plain = h('button', { class: 'quiet', type: 'button', onclick: go(false) }, 'Without camera');
+    const start = h('button', { class: 'main', type: 'button', 'data-icon': 'play', onclick: go(true) });
+    const plain = h('button', { class: 'quiet', type: 'button', 'data-icon': 'camera-off', onclick: go(false) }, 'Without camera');
     const hint = h('p', { class: 'soft' }, 'The first start opens a window to set up the camera.');
-    const play = h('button', { class: 'quiet', type: 'button', onclick: () => send('poke') });
+    const play = h('button', { class: 'quiet', type: 'button', 'data-icon': 'wave', onclick: () => send('poke') });
     return {
-      nodes: [h('h1', {}, 'What are you studying now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
+      nodes: [h('h1', {}, 'What are you ', h('mark', {}, 'studying'), ' now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
       update({ plan, camera: cam, friend }) {
         subjects.set(plan.subjects, plan.subjectId, (id) => send('pick', { subjectId: id }));
         lengths.set(plan.lengths, plan.minutes, (minutes) => { start.textContent = `Start ${minutes} min`; send('pick', { minutes }); });
@@ -155,12 +155,12 @@ const PANELS = {
   focus() {
     const what = h('h1');
     const status = h('p', { class: 'soft' });
-    const pause = h('button', { type: 'button', onclick: () => { send('pause'); setOpen(false); } });
+    const pause = h('button', { type: 'button', 'data-icon': 'washroom', onclick: () => { send('pause'); setOpen(false); } });
     const text = h('input', { maxLength: 200, autocomplete: 'off', placeholder: 'Write it here, see it in the break', 'aria-label': 'Thought to park' });
     const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (text.value.trim()) send('park', text.value); text.value = ''; setOpen(false); } },
-      h('label', {}, 'A thought that will not leave you alone?', text), h('div', { class: 'row' }, h('button', {}, 'Park it')));
+      h('label', {}, 'A thought that will not leave you alone?', text), h('div', { class: 'row' }, h('button', { 'data-icon': 'thought' }, 'Park it')));
     return {
-      nodes: [what, status, h('div', { class: 'row' }, pause, h('button', { type: 'button', class: 'quiet', onclick: () => send('end') }, 'End block')), form],
+      nodes: [what, status, h('div', { class: 'row' }, pause, h('button', { type: 'button', class: 'quiet', 'data-icon': 'end', onclick: () => send('end') }, 'End block')), form],
       update(s) {
         what.textContent = s.what;
         status.textContent = s.status;
@@ -177,7 +177,7 @@ const PANELS = {
     const recall = h('textarea', { rows: 3, maxLength: 1500, placeholder: 'Two or three lines, from memory', 'aria-label': 'What do you remember?' });
     return {
       nodes: [title, text, why, h('form', { onsubmit: (e) => { e.preventDefault(); send('review', recall.value); setOpen(false); } },
-        h('label', {}, 'Close the book. What do you remember?', recall), h('button', { class: 'main' }, 'Save and take a break'))],
+        h('label', {}, 'Close the book. What do you remember?', recall), h('button', { class: 'main', 'data-icon': 'coffee' }, 'Save and take a break'))],
       update({ review }) {
         title.textContent = review.title;
         text.textContent = review.text;
@@ -192,12 +192,13 @@ const PANELS = {
     const idea = h('h1');
     const text = h('p', { class: 'soft' });
     return {
-      nodes: [what, clock, idea, text, h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => send('next') }, 'Next block'),
-        h('button', { type: 'button', onclick: () => send('idea') }, 'Another idea'))],
+      nodes: [what, clock, idea, text, h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', 'data-icon': 'play', onclick: () => send('next') }, 'Next block'),
+        h('button', { type: 'button', 'data-icon': 'shuffle', onclick: () => send('idea') }, 'Another idea'))],
       update(s) {
         what.textContent = s.rest.what;
-        clock.textContent = s.time;
+        showTime(clock, s.time);
         idea.textContent = s.rest.title;
+        idea.dataset.icon = s.rest.icon;
         text.textContent = s.rest.text;
       },
     };
@@ -214,7 +215,7 @@ PANELS.wardrobe = () => {
   const clothing = wardrobe(state.outfit, (slot, item) => send('wear', { slot, item }), { size: state.friend.size, resize: (size) => send('friend', { size }) });
   return {
     nodes: [h('h1', {}, 'Your study friend'), picker.cards, picker.name, clothing,
-      h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', onclick: () => { dressing = false; render(); } }, 'Done'))],
+      h('div', { class: 'row' }, h('button', { class: 'main', type: 'button', 'data-icon': 'check', onclick: () => { dressing = false; render(); } }, 'Done'))],
     update({ friend }) { picker.set(friend); },
   };
 };
@@ -222,11 +223,11 @@ PANELS.wardrobe = () => {
 const note = h('p', { class: 'note', role: 'alert', hidden: true });
 const reload = h('button', { type: 'button', hidden: true, onclick: () => send('reload') }, 'Reload');
 const today = h('span');
-const report = h('button', { type: 'button', class: 'quiet', onclick: () => open('report') }, 'Report');
-const clothes = h('button', { type: 'button', class: 'quiet', onclick: () => { dressing = true; render(); panel.scrollTop = 0; } }, 'Change look');
-const settings = h('button', { type: 'button', class: 'quiet', onclick: () => open('setup') }, 'Settings');
+const report = h('button', { type: 'button', class: 'quiet', 'data-icon': 'report', onclick: () => open('report') }, 'Report');
+const clothes = h('button', { type: 'button', class: 'quiet', 'data-icon': 'look', onclick: () => { dressing = true; render(); panel.scrollTop = 0; } }, 'Change look');
+const settings = h('button', { type: 'button', class: 'quiet', 'data-icon': 'settings', onclick: () => open('setup') }, 'Settings');
 const foot = h('div', { class: 'foot' }, today, clothes, report, settings,
-  h('button', { type: 'button', class: 'quiet', onclick: () => open('study') }, 'Full window'), h('button', { type: 'button', class: 'quiet', onclick: () => send('quit') }, 'Quit'));
+  h('button', { type: 'button', class: 'quiet', 'data-icon': 'window', onclick: () => open('study') }, 'Full window'), h('button', { type: 'button', class: 'quiet', 'data-icon': 'quit', onclick: () => send('quit') }, 'Quit'));
 
 function open(page) {
   setOpen(false);
@@ -272,11 +273,12 @@ function render() {
   $('owl').style.setProperty('--dy', hoot.dy);
   if (bubble.textContent !== hoot.say) bubble.textContent = hoot.say;
   bubble.hidden = !hoot.say;
-  time.textContent = state.time;
+  showTime(time, state.time);
   camera.hidden = state.camera !== 'on';
   pill.hidden = !state.time && camera.hidden;
   pill.classList.toggle('stopped', state.paused || state.alarm);
   body.classList.toggle('ringing', state.alarm);
+  document.documentElement.dataset.marker = state.marker;
 }
 
 desktop.onState((next) => { state = next; render(); });

@@ -36,6 +36,11 @@ export function countdown(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Shows a time with every digit equally wide, so a running clock stands still. */
+export function showTime(el, text) {
+  if (el.textContent !== text) el.replaceChildren(...[...text].map((c) => (/\d/.test(c) ? h('b', { class: 'digit' }, c) : c)));
+}
+
 /** A row of buttons that behaves like radio buttons, arrow keys included. */
 export function choices(box, options, value, onPick) {
   const buttons = options.map((o) => h('button', {
