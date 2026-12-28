@@ -15,7 +15,8 @@ on every workspace. No password is needed. It uses the `electron` package if you
 
 - **Click Hoot** to start a block, pause for the washroom, park a thought, end the block, write what you remember and
   see your break.
-- **Drag him** anywhere. He remembers the place.
+- **Drag him** anywhere and put him down gently. He remembers the place.
+- **Throw him** and he flies, bounces off the edges and lands at the bottom of the screen.
 - **Look away** and he gets big and red, and the alarm rings.
 - **Report**, **Settings** and the camera set-up open in a normal window. Close it and Hoot stays.
 - **Quit** is in his panel too. A running block is saved first.
@@ -106,10 +107,26 @@ MediaPipe) tries to send usage statistics, and that rule blocks it.
 Your log is `data/focusx.json`, with one backup per day beside it. It also keeps the head angles (numbers
 only) of your latest block, to help tune the tracker if it gets you wrong.
 
+## Playing with Hoot
+
+- **He has weight.** He swings from the point where you hold him (by the feet he hangs upside down), his scarf and hat
+  swing too, and he stands up again after every fall. Shake him with the mouse and he gets dizzy. In a study block he
+  plays along three times, then he sends you back to work. This part is only in the app, not in the browser.
+- **Shake the laptop** and he tumbles. Laptops rarely have a motion sensor, so focusX uses the camera: when the laptop
+  shakes, the whole room jumps in the picture. It works only while the camera is on, and it needs something to see
+  around you. In front of an empty wall or in the dark it notices nothing.
+- **Dress him up**: click Hoot, then **Dress up** (or open Settings). Feathers, caps and hats, glasses, scarves.
+- **"By the day"** lets him choose: a red scarf, a Santa hat and snow from 15 to 30 December, a party hat for New Year,
+  a graduation cap on exam day, a nightcap when he sleeps at night.
+- **He knows the hour.** Sun in the morning, sunset in the evening, moon at night, and a greeting that counts the days to
+  your next exam. After 23:00 he suggests short blocks and going to bed.
+
 ## For developers
 
 - `desktop/` is the app. `main.js` opens a hidden full window that does all the work, and `web/widget.html`, the
   floating Hoot, who only shows the state and passes on your clicks. They talk through `preload.cjs`.
+- `web/physics.js` moves Hoot, `web/shake.js` notices a shaking laptop, `web/looks.js` picks his clothes. All three are
+  plain maths with tests. While he flies he is drawn in `web/sky.html`, a see-through window that lets clicks pass.
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
 - The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
