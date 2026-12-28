@@ -31,7 +31,7 @@ Your study log stays.
 ## Or use it in the browser
 
 ```
-python3 server.py
+node server.js
 ```
 
 It opens http://127.0.0.1:4747 in your browser (Chrome or Brave work best). Nothing to install.

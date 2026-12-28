@@ -81,7 +81,7 @@ export async function save() {
         banner('');
       } while (store.again);
     } catch {
-      banner('Not saved: the focusX server is not running. Start it again with "python3 server.py" and this tab will catch up.');
+      banner('Not saved: focusX cannot reach its study log. Start focusX again and this page will catch up.');
     } finally {
       store.saving = null;
     }

@@ -4,10 +4,11 @@ import { BrowserWindow, Menu, app, dialog, ipcMain, powerSaveBlocker, screen, se
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { serve } from '../server.js';
 
 const ROOT = path.dirname(import.meta.dirname);
 const PORT = Number(process.env.FOCUSX_PORT) || 4747;
-const DATA = process.env.FOCUSX_DATA || path.join(ROOT, 'data');
+const DATA = process.env.FOCUSX_DATA || path.join(app.isPackaged ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
 const SITE = `http://127.0.0.1:${PORT}`;
 const ICON = path.join(import.meta.dirname, 'icon.png');
 const EDGE = 12;                 // how far Hoot starts from the corner of the screen
@@ -25,24 +26,10 @@ let awake = null;
 
 /* ---------- the study log server ---------- */
 
-let server = null;
-
 const alive = () => fetch(`${SITE}/api/live`).then((r) => r.json()).then((body) => 'running' in body).catch(() => false);
 
-/** Uses a server that is already running, or starts one. Also brings it back if it ever stops. */
-async function ensureServer() {
-  if (await alive()) return true;
-  if (!server) {
-    server = spawn('python3', [path.join(ROOT, 'server.py'), '--no-open', '--port', PORT, '--data', DATA], { stdio: 'ignore' });
-    server.on('error', () => { server = null; });
-    server.on('exit', () => { server = null; });
-  }
-  for (let i = 0; i < 40; i++) {
-    await sleep(150);
-    if (await alive()) return true;
-  }
-  return false;
-}
+/** Uses a server that is already running, or becomes one. Also takes over if the other one ever stops. */
+const ensureServer = async () => await alive() || !!await serve(PORT, DATA).catch(() => null) || alive();
 
 /* ---------- where Hoot sits ---------- */
 
@@ -220,7 +207,19 @@ on('command', () => owl, ({ name, value }) => {
 
 /* ---------- start ---------- */
 
-if (!app.requestSingleInstanceLock()) app.quit();
+/** Linux lets a window stay on top of others only through X11, and that can only be chosen on the command line. */
+function restartOnX11() {
+  if (process.platform !== 'linux' || !process.env.DISPLAY || process.argv.some((arg) => arg.startsWith('--ozone-platform='))) return false;
+  spawn(process.env.APPIMAGE || process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { detached: true, stdio: 'inherit' }).unref();
+  return true;
+}
+
+// Linux: never wait for the screen to refresh. For a covered window that can take a second, and the face tracker would wait too.
+if (process.platform === 'linux') app.commandLine.appendSwitch('disable-gpu-vsync');
+app.setAppUserModelId('io.github.manishhsuthar.focusx');      // Windows shows notices only for apps with a name
+
+if (restartOnX11()) app.exit();
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (full) { showFull(); if (!state?.hoot.hidden) owl.showInactive(); } });
   app.on('window-all-closed', () => app.quit());
@@ -229,7 +228,6 @@ else {
     e.preventDefault();
     leave();
   });
-  app.on('will-quit', () => server?.kill());
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => app.quit());    // logging out, or Ctrl+C
 
   // These windows only ever show our own pages.
@@ -247,7 +245,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((_wc, name, origin) => ours(origin) && allowed.has(name));
 
     if (!await ensureServer()) {
-      dialog.showErrorBox('focusX could not start', `Python 3 is needed, and port ${PORT} must be free.`);
+      dialog.showErrorBox('focusX could not start', `Another program is using port ${PORT}. Close it, or restart the computer, then try again.`);
       quitting = true;
       return app.quit();
     }

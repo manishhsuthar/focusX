@@ -20,7 +20,6 @@ if [ "$1" = "--remove" ]; then
   exit 0
 fi
 
-command -v python3 >/dev/null || { echo "Please install Python 3 first." >&2; exit 1; }
 if ! command -v electron >/dev/null && [ ! -x "$here/node_modules/.bin/electron" ]; then
   command -v npm >/dev/null || { echo "Please install electron or npm first." >&2; exit 1; }
   echo "Downloading Electron (about 120 MB)..."

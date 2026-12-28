@@ -1,9 +1,56 @@
 {
   "name": "focusx",
+  "productName": "focusX",
+  "version": "1.0.0",
+  "description": "A study clock with a small friend who watches over you",
   "private": true,
+  "license": "MIT",
+  "author": "Manish Suthar",
+  "homepage": "https://github.com/manishhsuthar/focusX",
+  "repository": "github:manishhsuthar/focusX",
   "type": "module",
+  "main": "desktop/main.js",
+  "desktopName": "focusx.desktop",
   "scripts": {
-    "start": "python3 server.py",
-    "test": "node --test tests/ && python3 -m unittest discover -s tests"
+    "start": "electron .",
+    "web": "node server.js",
+    "test": "node --test tests/*.test.js",
+    "dist": "electron-builder --publish never"
+  },
+  "build": {
+    "appId": "io.github.manishhsuthar.focusx",
+    "files": [
+      "desktop/main.js",
+      "desktop/preload.cjs",
+      "desktop/icon.png",
+      "server.js",
+      "web/**/*",
+      "LICENSE"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/icon.png"
+    },
+    "nsis": {
+      "artifactName": "focusX-Windows-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "desktop/icon.png",
+      "category": "Education",
+      "artifactName": "focusX-Linux-${version}.${ext}",
+      "maintainer": "Manish Suthar <162975477+manishhsuthar@users.noreply.github.com>"
+    }
+  },
+  "devDependencies": {
+    "electron": "^44.13.3",
+    "electron-builder": "^26.18.0"
   }
 }

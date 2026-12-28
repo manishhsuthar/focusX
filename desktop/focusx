@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the desktop app. GNOME lets a window stay on top of others only through X11, so that is what we ask for.
+# Starts the desktop app.
 here="$(dirname "$(readlink -f "$0")")"
 electron="$here/node_modules/.bin/electron"
 [ -x "$electron" ] || electron="$(command -v electron)"
@@ -7,4 +7,4 @@ if [ -z "$electron" ]; then
   echo "Electron is missing. Run $here/install.sh first." >&2
   exit 1
 fi
-exec "$electron" --ozone-platform=x11 "$@" "$here"
+exec "$electron" --ozone-platform=x11 "$@" "$(dirname "$here")"
