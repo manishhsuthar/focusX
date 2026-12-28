@@ -141,6 +141,7 @@ function onTick(now, sample) {
 
 function look(now, sample) {
   dressHoot(now);
+  if (sample?.shake) shook(now, sample.shake);
   if (calibration) calibrationTick(now, sample);
   if (block) return blockTick(now, sample);
   if (rest) breakTick(now);
@@ -163,6 +164,17 @@ function played(kind) {
   if (alarm.on) return;
   if (block) toys += 1;
   hoot.react(block && toys >= TOYS ? 'enough' : kind);
+}
+
+const CALM_AFTER_QUAKE = 6000;
+let quake = null;                // the last shake of the laptop: { id, power, dir }
+
+/** The laptop shook. The floating Hoot tumbles, see physics.js; in the browser he only gets a fright. */
+function shook(now, { power, dir }) {
+  const { buddy } = store.doc.settings;
+  if (calibration || alarm.on || buddy === 'off' || (block && buddy === 'calm') || now - (quake?.id ?? 0) < CALM_AFTER_QUAKE) return;
+  quake = { id: now, power, dir };
+  hoot.react('quake');
 }
 
 let greeted = '';
@@ -798,7 +810,7 @@ function publish() {
     stage, hoot: hoot.state, camera: camera.state, alarm: alarm.on && !calibration, paused: !!pausedFor, broken: store.broken,
     note: $('banner').hidden ? '' : $('banner').textContent,
     time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
-    playful: playful(),
+    playful: playful(), quake,
     today: studied ? `Today: ${duration(studied)} of real focus` : '',
     what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
     plan: stage === 'plan' ? {

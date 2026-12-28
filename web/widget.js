@@ -37,6 +37,8 @@ function setOpen(open) {
 // Drag him anywhere, or throw him. A press that does not move is a click. In the air he is drawn by sky.js.
 let press = null;
 let flying = false;
+let jolt = null;                 // set while the laptop shakes him, not your hand
+let lastQuake;
 
 /** His centre of mass in this window, and the room he needs around it when he sits here. */
 function measure() {
@@ -56,13 +58,17 @@ function lift(hand) {
 
 desktop.onAir(({ phase, kind }) => {
   if (!flying) return;
-  if (phase === 'drawn') body.classList.add('away');
+  if (phase === 'drawn') {
+    body.classList.add('away');
+    if (jolt) desktop.air({ phase: 'jolt', x: screenX, y: screenY, ...jolt });
+  }
   else if (phase === 'landed') {
     flying = false;
     requestAnimationFrame(() => {
       body.classList.remove('away');
       requestAnimationFrame(() => requestAnimationFrame(() => desktop.air({ phase: 'shown' })));
-      if (kind !== 'placed') send('played', kind);
+      if (kind !== 'placed' && !jolt) send('played', kind);
+      jolt = null;
     });
   }
 });
@@ -242,7 +248,11 @@ function render() {
   today.textContent = state.today;
   today.hidden = !state.today;
 
-  const { hoot } = state;
+  const { hoot, quake } = state;
+  if (quake && quake.id !== lastQuake) {
+    lastQuake = quake.id;
+    if (!flying && !press && panel.hidden && !state.alarm) { jolt = { power: quake.power, dir: quake.dir }; lift(null); }
+  }
   if (hoot.look && JSON.stringify(hoot.look) !== worn) { worn = JSON.stringify(hoot.look); dress($('owl'), hoot.look); }
   $('owl').dataset.mood = hoot.mood;
   $('owl').style.setProperty('--dx', hoot.dx);

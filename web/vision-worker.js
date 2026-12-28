@@ -3,6 +3,7 @@
 import { FaceLandmarker, GestureRecognizer, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import ModuleFactory from './vendor/mediapipe/vision_wasm_module_internal.js';
 import { biggest, eyeOpening, gazeFrom, headFromBody } from './attention.js';
+import { HEIGHT, ShakeMeter, WIDTH } from './shake.js';
 
 const TICK_MS = 250;
 const OBJECTS_EVERY = 10;      // look for a person or a phone every 10th tick
@@ -68,6 +69,17 @@ function isFrozen(image) {
   return sameCount >= FROZEN_LOOKS;
 }
 
+const small = new OffscreenCanvas(WIDTH, HEIGHT).getContext('2d', { willReadFrequently: true });
+small.imageSmoothingQuality = 'medium';
+const meter = new ShakeMeter();
+let shake = null;              // the newest shake, sent with the next look
+
+/** Every picture is checked, not only the four a second that are looked at closely: a shake is quick. */
+function feel(image) {
+  small.drawImage(image, 0, 0, WIDTH, HEIGHT);
+  shake = meter.look(small.getImageData(0, 0, WIDTH, HEIGHT).data, performance.now() / 1000) ?? shake;
+}
+
 async function loadHands() {
   hands ??= await create(GestureRecognizer, {
     baseOptions: { modelAssetPath: model('gesture_recognizer.task'), delegate: 'CPU' },
@@ -80,6 +92,7 @@ function take(next) {
   frame?.close();
   frame = next;
   frameAt = performance.now();
+  feel(next);
 }
 
 async function readFrames(readable, id) {
@@ -149,7 +162,8 @@ setInterval(() => {
       return postMessage({ type: 'tick', now, sample: { stopped: true } });
     }
     const sample = look(image);
-    postMessage({ type: 'tick', now, sample: { t: now / 1000, ...sample } });
+    postMessage({ type: 'tick', now, sample: { t: now / 1000, shake, ...sample } });
+    shake = null;
   } catch (err) {
     postMessage({ type: 'error', message: String(err?.message ?? err) });
   } finally {
@@ -162,6 +176,8 @@ onmessage = async ({ data }) => {
     const id = ++run;
     checkFrozen = data.checkFrozen;
     sameCount = 0;
+    meter.reset();
+    shake = null;
     try {
       await load();
       if (data.hands) await loadHands();
