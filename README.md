@@ -5,17 +5,23 @@ looking at your laptop or your book. Look away for 4 seconds and the clock stops
 alarm repeats until you look back. A small friend sits on your screen and studies with you: an owl called Hoot, or
 another character with the name you give it.
 
-## Install it as an app (Linux)
+![The study page as a blackboard, and the report on squared paper](docs/pages.png)
 
-```
-git clone https://github.com/manishhsuthar/focusX
-cd focusX
-desktop/install.sh
-```
+## Get it
 
-Then open your apps, search for **focusX** and click it. Only your study friend appears, on top of every other
-window and on every workspace. The first time, you choose who it is. (This page calls him Hoot.) No password is
-needed. It uses the `electron` package if you have it, and downloads it if not.
+Download it from **[Releases](https://github.com/manishhsuthar/focusX/releases/latest)**. It is free, needs no account and works offline.
+
+| Computer | File | Then |
+|---|---|---|
+| Windows 10 or 11 | `focusX-Windows-….exe` | Open it. Windows may say "Windows protected your PC", because the file has no paid signature: click **More info**, then **Run anyway** |
+| Ubuntu, Debian, Mint | `focusX-Linux-….deb` | Open it, or `sudo apt install ./focusX-Linux-*.deb` |
+| Any other Linux | `focusX-Linux-….AppImage` | Right-click, Properties, allow it to run as a program. Then open it |
+
+Then open **focusX**. Only your study friend appears, on top of every other window. The first time, you choose who it is.
+(This page calls him Hoot.) If Windows does not find your camera, open Settings, Privacy & security, Camera, and allow
+desktop apps to use it.
+
+![The eight friends: owl, cat, dog, fox, panda, bunny, penguin and robot](docs/friends.png)
 
 - **Click Hoot** to start a block, pause for the washroom, park a thought, end the block, write what you remember and
   see your break.
@@ -25,17 +31,21 @@ needed. It uses the `electron` package if you have it, and downloads it if not.
 - **Report**, **Settings** and the camera set-up open in a normal window. Close it and Hoot stays.
 - **Quit** is in his panel too. A running block is saved first.
 
-Keep this folder where it is, because the app runs from it. To take it away again: `desktop/install.sh --remove`.
-Your study log stays.
+## Or run it from this folder
 
-## Or use it in the browser
+This is for people who want to change it. You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```
-node server.js
+git clone https://github.com/manishhsuthar/focusX
+cd focusX
+npm install
+npm start
 ```
 
-It opens http://127.0.0.1:4747 in your browser (Chrome or Brave work best). Nothing to install.
-Stop it with Ctrl+C. Use the app or a browser tab, not both at once: only one of them can have the camera.
+- On Linux, `desktop/install.sh` puts it in your app menu instead. It uses the `electron` package if you have it. Keep the
+  folder where it is, because the app runs from it. `desktop/install.sh --remove` takes it away again, your study log stays.
+- `node server.js` opens it in your browser (Chrome or Brave work best), without the floating friend. Use the app or a
+  browser tab, not both at once: only one of them can have the camera.
 
 ## First steps
 
@@ -72,6 +82,11 @@ Hoot the owl watches you while the camera is on. In the browser he sits in the c
 | Read your book | reads his own |
 | Look away | shouts with the alarm |
 
+**He knows what you hold.** Show him a calculator, money, earbuds, headphones, a mouse, a phone, a watch, a pen, a bottle, a
+cup, a book, a snack, a remote, a game controller, keys, glasses or a toy, and he says something about it. Each friend has his own
+opinion: ask the cat about a mouse. During a block he says something at most every two minutes, and says nothing about a pen
+while you look at your book. Turn it off in Settings.
+
 During a block he answers briefly and without sound. If you play with him too much, he tells you to study and
 ignores you for 3 minutes. Outside a block he sleeps with the camera off. Click him to wake him up (in the app: click
 him, then Play with Hoot). He goes back to sleep after 3 minutes.
@@ -85,9 +100,10 @@ The camera cannot tell a lecture from a random video: both look like "eyes on la
 This small extension asks "Is this video for Physics?" whenever you open a video during a block.
 It also closes Shorts and hides suggestions. Outside a block it does nothing.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose the `extension` folder in this project.
-3. Reload any YouTube tab that is already open.
+1. Download `focusX-YouTube-guard.zip` from Releases and unpack it. (Or use the `extension` folder of this project.)
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and choose that folder.
+4. Reload any YouTube tab that is already open.
 
 It works with the default port, 4747.
 
@@ -97,10 +113,12 @@ It works with the default port, 4747.
 - Eyes that read a book look just as shut to a camera as eyes that sleep. So closed eyes count only while your head is
   up at the laptop. If you fall asleep over your book, it does not notice.
 - It cannot notice: thinking about something else while looking at the page, or playing with a pen
-  while looking at the book. That is why each block ends with "What pulled you away?" and
+  while looking at the book, because that looks like writing. That is why each block ends with "What pulled you away?" and
   "What do you remember?".
 - With your head very low over a book it may lose your face. It then checks if your head points down at
   the book, and asks to see your face again after 8 minutes.
+- Things in your hand are recognised only when your hand is in the picture, and sometimes wrongly. That is why they never stop
+  the clock. Only a phone does, and you can turn that off.
 - Looking down at something next to the book, or in your lap, looks the same as reading.
 
 ## Privacy
@@ -109,8 +127,14 @@ Video is checked on this computer, a few pictures a second, and is never saved o
 not allowed to connect to anything except this local server. The face-tracking library (Google
 MediaPipe) tries to send usage statistics, and that rule blocks it.
 
-Your log is `data/focusx.json`, with one backup per day beside it. It also keeps the head angles (numbers
+Your log is one file, `focusx.json`, with one backup per day beside it. The installed app keeps it in
+`%APPDATA%\focusX\data` (Windows) or `~/.config/focusX/data` (Linux). From this folder it is `data/`. It also keeps the head angles (numbers
 only) of your latest block, to help tune the tracker if it gets you wrong.
+
+## Paper and pen
+
+The pages look like squared paper or like a blackboard, with a highlighter for what you chose. In Settings, under "Paper and
+pen", you choose the page (or let it follow your computer) and the colour of the highlighter.
 
 ## Playing with Hoot
 
@@ -130,17 +154,33 @@ only) of your latest block, to help tune the tracker if it gets you wrong.
 
 ## For developers
 
+- `npm test` checks the logic, `npm run dist` builds the installer for the system you are on, and
+  `node tests/smoke.mjs dist/linux-unpacked/focusx pictures` starts the finished app and uses it like a new user. GitHub does all of
+  this on Windows and Linux for every change. A tag like `v1.0.0` publishes a release.
+- `server.js` serves the pages and saves the log. The app runs it inside itself.
 - `desktop/` is the app. `main.js` opens a hidden full window that does all the work, and `web/widget.html`, the
   floating Hoot, who only shows the state and passes on your clicks. They talk through `preload.cjs`.
 - `web/physics.js` moves Hoot, `web/shake.js` notices a shaking laptop, `web/looks.js` picks his clothes. All three are
   plain maths with tests. While he flies he is drawn in `web/sky.html`, a see-through window that lets clicks pass.
 - `web/friends.js` holds the characters. To add one, draw what is behind the body, on the face and the nose; eyes, moods,
   clothes and physics come by themselves.
+- `web/held.js` decides which part of the picture shows your hand and what your friend says. `web/held-worker.js` names the thing.
+  To teach it a new thing, add words to `tools/make-things.py`, run it, and add a remark and an icon.
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
 - The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
   session, tested on the other): about 1% of look-aways missed, 3 to 8% of single looks at work misjudged.
   The alarm needs 4 seconds of looking away, so single wrong looks do not set it off.
 - `web/vision-worker.js` runs MediaPipe in a worker so tracking keeps its speed in a background tab.
-- `web/vendor/` holds MediaPipe tasks-vision 1.5.0 (Apache 2.0) and Google's face landmarker, pose
-  landmarker, gesture recognizer and EfficientDet-Lite0 models, so the app works offline.
+
+## Made with
+
+Everything is inside, so the app works offline. The licences are next to the files in `web/vendor/`.
+
+- [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its face, pose, hand and object models by Google (Apache 2.0)
+- [Perception Encoder](https://github.com/facebookresearch/perception_models) PE-Core-S16-384 by Meta (Apache 2.0), changed to 8-bit
+  weights, and [ONNX Runtime](https://onnxruntime.ai) by Microsoft (MIT), for the things in your hand
+- [Lucide](https://lucide.dev) icons (ISC)
+- The fonts [Baloo 2](https://github.com/EkType/Baloo2) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (OFL)
+
+focusX itself is under the [MIT licence](LICENSE).
