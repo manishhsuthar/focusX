@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Metronome, moveAt } from '../web/dance.js';
+import { Metronome, moveAt, dancer } from '../web/dance.js';
 
 test('counts beats from the first answer on', () => {
   const clock = new Metronome();
@@ -34,4 +34,14 @@ test('another song, twice as slow, is still in time', () => {
 
 test('four moves, eight beats each', () => {
   assert.deepEqual([0, 7.9, 8, 16, 24, 32].map(moveAt), [0, 0, 1, 2, 3, 0]);
+});
+
+test('music that stops between two pictures does no harm', (t) => {
+  const waiting = [];
+  globalThis.requestAnimationFrame = (step) => waiting.push(step);
+  t.after(() => { delete globalThis.requestAnimationFrame; });
+  const follow = dancer({ dataset: {}, getAnimations: () => [] });
+  follow({ every: 500, at: Date.now(), clear: true });
+  follow(null);
+  waiting.forEach((step) => step());
 });

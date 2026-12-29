@@ -31,6 +31,7 @@ export function dancer(el) {
   let last = null;
 
   function step() {
+    if (!last) return;                     // the music stopped a moment ago
     const beats = clock.count(Date.now());
     el.dataset.move = last.clear ? moveAt(beats) : 0;
     for (const move of el.getAnimations({ subtree: true })) {
