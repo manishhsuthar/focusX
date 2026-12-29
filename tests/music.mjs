@@ -48,9 +48,20 @@ try {
   assert.equal(await mood(), 'sleep', 'he does not dance to nothing');
   music = play(path.join(home, 'song.wav'));
   await until('the friend dances', async () => await mood() === 'dance', 30_000);
-  await sleep(1500);
-  const speed = await friend.run(`document.getElementById('owl').getAnimations({ subtree: true }).find((a) => a.animationName.startsWith('dance')).playbackRate`);
-  assert.ok(Math.abs(speed - 1) < 0.08, `in time with the song: ${speed}`);
+  // Where in the beat he is, by the clock on the wall. The song has exactly two beats a second, so this must stay the same.
+  const step = () => friend.run(`(() => {
+    const move = document.getElementById('owl').getAnimations({ subtree: true }).find((a) => a.animationName?.startsWith('dance'));
+    return move && { speed: move.playbackRate, at: (((Date.now() - move.currentTime) / 500) % 1 + 1) % 1 };
+  })()`);
+  const steady = async () => { const now = await step(); return now && Math.abs(now.speed - 1) < 0.05 && now; };
+  await until('in time with the song', steady, 10_000);
+  await sleep(4000);
+  const before = await until('and he stays in time', steady, 5000);
+  await full.run('{ const from = Date.now(); while (Date.now() - from < 900); } 0');
+  await sleep(9000);
+  const after = await until('also after the app was busy', steady, 5000);
+  const slip = Math.abs(after.at - before.at);
+  assert.ok(Math.min(slip, 1 - slip) < 0.15, `he slipped off the beat: ${before.at.toFixed(2)}, then ${after.at.toFixed(2)}`);
   await friend.picture('4-music');
   music.kill();
   await until('and sleeps when the music is over', async () => await mood() === 'sleep', 15_000);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { thinner } from '../web/ears.js';
+import { gaps, thinner } from '../web/ears.js';
 import { Beat, RATE } from '../web/beat.js';
 
 const wave = (hz, rate, seconds) => Float32Array.from({ length: rate * seconds }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
@@ -29,4 +29,33 @@ test('silence, and the faint noise of a sound card, is no music', () => {
     const beat = new Beat();
     for (let i = 0; i < 12 * RATE; i += 512) { beat.push(Float64Array.from({ length: 512 }, () => (Math.random() - 0.5) * 2 * loud)); assert.equal(beat.music, null); }
   }
+});
+
+test('sound that the browser lost is noticed, a clock that trembles is not', () => {
+  const missing = gaps();
+  let at = 100;
+  let sum = 0;
+  for (let i = 0; i < 1000; i++) { sum += missing(at + (i % 3) * 0.004, 0.01); at += 0.01; }
+  assert.equal(sum, 0);
+  assert.ok(Math.abs(missing(at + 0.683, 0.01) - 0.683) < 0.01);
+  assert.equal(missing(at + 0.693, 0.01), 0);
+});
+
+test('a page that was busy stays on the beat', () => {
+  const song = (from, n) => Float64Array.from({ length: n }, (_, i) => {
+    const t = (from + i) / RATE;
+    return 0.55 * Math.sin(2 * Math.PI * 65 * (t % 0.5)) * Math.exp(-(t % 0.5) * 18) + 0.05 * Math.sin(2 * Math.PI * 330 * t);
+  });
+  const beat = new Beat();
+  const missing = gaps();
+  const piece = 110;
+  for (let i = 0; i + piece <= 14 * RATE; i += piece) {
+    const t = i / RATE;
+    if (t > 7 && t < 7.68) continue;              // thrown away
+    const lost = missing(t, piece / RATE);
+    if (lost) beat.push(new Float64Array(Math.round(lost * RATE)));
+    beat.push(song(i, piece));
+  }
+  const off = (beat.music.at / 0.5) % 1;
+  assert.ok(Math.min(off, 1 - off) < 0.04, `${off} of a beat`);
 });

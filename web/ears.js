@@ -4,6 +4,7 @@ import { Beat, RATE } from './beat.js';
 
 const AGAIN = 10_000;            // Windows: after silence, how long until it listens again. Listening all the time would keep the laptop from sleeping
 const SILENCE = 2500;
+const FORGET = 2;                // seconds of lost sound, after that it is better to start again
 
 export class Ears {
   constructor(desktop, changed) {
@@ -60,12 +61,15 @@ export class Ears {
     this.track = track;
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
     const thin = thinner();
+    const missing = gaps();
     let loud = Date.now();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       const samples = new Float32Array(value.numberOfFrames);
       value.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+      const lost = missing(value.timestamp / 1e6, value.numberOfFrames / value.sampleRate);
+      if (lost > FORGET) this.#forget(); else if (lost) this.#take(thin(new Float32Array(Math.round(lost * value.sampleRate)), value.sampleRate));
       const few = thin(samples, value.sampleRate);
       value.close();
       if (few.some((v) => Math.abs(v) > 1e-3)) loud = Date.now();
@@ -76,6 +80,17 @@ export class Ears {
     this.#forget();
     if (this.on) this.again = setTimeout(() => this.desktop.hear(true), AGAIN);
   }
+}
+
+/** When the page is busy, the browser throws pieces of sound away. Says how many seconds are missing before this piece, so that silence can
+ *  take their place. Without it every beat after that would come too early. A few milliseconds more or less are normal. */
+export function gaps() {
+  let due = null;
+  return (at, seconds) => {
+    const lost = due === null ? 0 : at - due;
+    due = (lost > 0 && lost < 0.02 ? due : at) + seconds;
+    return lost < 0.02 ? 0 : lost;
+  };
 }
 
 /** Fewer samples a second: each new one is the average of the old ones it stands for. */
