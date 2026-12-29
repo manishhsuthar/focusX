@@ -140,7 +140,7 @@ const PANELS = {
     const answer = (on, text) => h('button', { type: 'button', onclick: () => send('startup', on) }, text);
     const ask = h('div', { class: 'note', hidden: true }, h('p', {}, 'Shall I appear by myself when you turn on the computer?'), h('div', { class: 'row' }, answer(true, 'Yes, please'), answer(false, 'No, thanks')));
     return {
-      nodes: [h('h1', {}, 'What are you ', h('mark', {}, 'studying'), ' now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play), ask],
+      nodes: [ask, h('h1', {}, 'What are you ', h('mark', {}, 'studying'), ' now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
       update({ plan, camera: cam, friend, askStartup }) {
         ask.hidden = !askStartup;
         subjects.set(plan.subjects, plan.subjectId, (id) => send('pick', { subjectId: id }));
