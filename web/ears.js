@@ -52,20 +52,36 @@ export class Ears {
     this.#tell(this.beat.music);
   }
 
-  /** Windows hands out the sound of the computer only together with a picture. It gets the picture of this hidden page, for one moment. */
+  /** Windows: listens until it is quiet, then tries again later. Asked twice at once, as at the start of the app, it still listens only once. */
   async #windows() {
-    if (!this.on || this.track?.readyState === 'live') return;
+    if (!this.on || this.listening) return;
+    this.listening = true;
+    let pause = AGAIN;
+    try { pause = await this.#listen(); } finally {
+      this.listening = false;
+      this.track = null;
+      this.#forget();
+      clearTimeout(this.again);
+      if (this.on) this.again = setTimeout(() => this.desktop.hear(true), pause);
+    }
+  }
+
+  /** Windows hands out the sound of the computer only together with a picture. It gets the picture of this hidden page, for one moment.
+   *  Says how long to wait before it listens again: a while after silence, not long when you changed the speaker or the setting. */
+  async #listen() {
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     stream.getVideoTracks().forEach((t) => t.stop());
     const [track] = stream.getAudioTracks();
     this.track = track;
+    if (!this.on) track.stop();                  // turned off while Windows was still thinking
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
     const thin = thinner();
     const missing = gaps();
     let loud = Date.now();
+    let quiet = false;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) return quiet ? AGAIN : 500;
       const samples = new Float32Array(value.numberOfFrames);
       value.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
       const lost = missing(value.timestamp / 1e6, value.numberOfFrames / value.sampleRate);
@@ -73,12 +89,9 @@ export class Ears {
       const few = thin(samples, value.sampleRate);
       value.close();
       if (few.some((v) => Math.abs(v) > 1e-3)) loud = Date.now();
-      if (Date.now() - loud > SILENCE) track.stop();
+      if (Date.now() - loud > SILENCE) { quiet = true; track.stop(); }
       if (few.length) this.#take(few);
     }
-    this.track = null;
-    this.#forget();
-    if (this.on) this.again = setTimeout(() => this.desktop.hear(true), AGAIN);
   }
 }
 
