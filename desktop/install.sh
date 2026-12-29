@@ -6,6 +6,7 @@ share="${XDG_DATA_HOME:-$HOME/.local/share}"
 entry="$share/applications/focusx.desktop"
 icon="$share/icons/hicolor/256x256/apps/focusx.png"
 command="$HOME/.local/bin/focusx"
+login="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/focusx.desktop"
 
 refresh() {
   update-desktop-database "$share/applications" 2>/dev/null || true
@@ -15,6 +16,7 @@ refresh() {
 if [ "$1" = "--remove" ]; then
   rm -f "$entry" "$icon"
   if [ -L "$command" ]; then rm "$command"; fi
+  if grep -qF "TryExec=$here/focusx" "$login" 2>/dev/null; then rm "$login"; fi
   refresh
   echo "focusX is no longer in your apps. Your study log is still in $(dirname "$here")/data."
   exit 0

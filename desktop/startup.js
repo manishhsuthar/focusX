@@ -38,11 +38,11 @@ export function linuxStartup(folder, program) {
   };
 }
 
-/** Windows keeps the list in the registry, and Electron knows how to write it. */
+/** Windows keeps the list in the registry, and Electron knows how to write it. installer.nsh takes the entry away again. */
 export function windowsStartup(app, args) {
   return {
     get: () => app.getLoginItemSettings({ path: process.execPath, args }).executableWillLaunchAtLogin,
-    set: (on) => app.setLoginItemSettings({ openAtLogin: on, enabled: on, path: process.execPath, args }),
+    set(on) { if (on !== this.get()) app.setLoginItemSettings({ openAtLogin: on, enabled: on, name: 'focusX', path: process.execPath, args }); },
     refresh() {},
   };
 }

@@ -38,6 +38,7 @@
       "icon": "desktop/icon.png"
     },
     "nsis": {
+      "include": "desktop/installer.nsh",
       "artifactName": "focusX-Windows-${version}.${ext}"
     },
     "linux": {
