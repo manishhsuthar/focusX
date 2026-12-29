@@ -9,8 +9,9 @@ const EVERY = Math.round(0.75 * FPS);      // how often the beat is looked for
 const EDGES = [1, 3, 5, 8, 12, 18, 27, 40, 60, 90, 128];      // frequency bands, from the bass drum to the cymbals
 const QUIET = 4e-4;              // less than this is silence
 const [SHORT, LONG] = [0.3, 1.05].map((sec) => Math.round(sec * FPS));      // the time from beat to beat
+const STEADY = 0.005;            // how fast the average follows, about 2 seconds
 const HELD = 12;                 // looks: a note is still there 0.14 seconds later, a spoken sound has moved on
-const [START, STOP] = [0.85, 0.65];        // how sure it must be. Tuned on 16 pieces of music and 12 recordings of speech, also Hindi
+const [START, STOP] = [0.66, 0.42];        // how sure it must be. Tuned on 28 pieces of music and 32 recordings of talking and noise, also Hindi
 const SWAY = 1.1;                // seconds from side to side when the music has no clear beat
 
 const hann = Float64Array.from({ length: SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE));
@@ -85,7 +86,8 @@ export class Beat {
     this.jumps = [];             // how much louder it got, at each look
     this.thumps = [];            // the same, but mostly the low drums: they say when the beat is, the cymbals often play in between
     this.loud = [];
-    this.notes = [];             // the latest spectra, and how much each look still sounded like an earlier one
+    this.usual = null;           // the average spectrum: a hum in a lecture hall never changes, notes do
+    this.notes = [];             // the latest spectra without it, and how much each look still sounded like an earlier one
     this.held = [];
     this.period = 0;
     this.sure = null;            // how much this is music: see #judge
@@ -121,7 +123,11 @@ export class Beat {
     this.jumps.push(jump);
     this.thumps.push(thump);
     this.loud.push(loud);
-    this.notes.push(full.subarray(2, 56));
+    const tones = full.subarray(2, 56);
+    this.usual ??= Float64Array.from(tones);
+    this.notes.push(tones.map((v, i) => v - this.usual[i]));
+    const pace = Math.max(STEADY, 1 / this.looks);
+    tones.forEach((v, i) => { this.usual[i] += (v - this.usual[i]) * pace; });
     this.held.push(match(this.notes.at(-1), this.notes[0]));
     if (this.notes.length > HELD) this.notes.shift();
     if (this.jumps.length > MEMORY) for (const list of [this.jumps, this.thumps, this.loud, this.held]) list.shift();
