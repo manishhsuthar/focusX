@@ -22,3 +22,8 @@ test('both ends of the bridge use the same channels', () => {
   }
   for (const channel of names(bridge, /listen\('(\w+)'\)/g)) assert.ok(main.includes(`send('${channel}'`), channel);
 });
+
+test('the app never asks app.isPackaged', () => {
+  // With the electron package of Arch Linux it is true for an app that runs from its folder, and then your log seems to be gone.
+  assert.doesNotMatch(file('desktop/main.js'), /app\.isPackaged(?!:)/);
+});

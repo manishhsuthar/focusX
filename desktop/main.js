@@ -8,7 +8,8 @@ import { serve } from '../server.js';
 
 const ROOT = path.dirname(import.meta.dirname);
 const PORT = Number(process.env.FOCUSX_PORT) || 4747;
-const DATA = process.env.FOCUSX_DATA || path.join(app.isPackaged ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
+const INSTALLED = !process.defaultApp;      // not app.isPackaged: that is always true with the electron package of Arch Linux
+const DATA = process.env.FOCUSX_DATA || path.join(INSTALLED ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
 const SITE = `http://127.0.0.1:${PORT}`;
 const ICON = path.join(import.meta.dirname, 'icon.png');
 const EDGE = 12;                 // how far Hoot starts from the corner of the screen
