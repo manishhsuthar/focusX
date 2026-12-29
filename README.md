@@ -104,6 +104,10 @@ cup, a book, a snack, a remote, a game controller, keys, glasses or a toy, and h
 opinion: ask the cat about a mouse. During a block he says something at most every two minutes, and says nothing about a pen
 while you look at your book. Turn it off in Settings.
 
+**He dances to your music** (in the app). Play a song anywhere on the computer: he wakes up, puts headphones on and dances in time
+with the beat. Four moves, and a slow sway when a song has no clear beat. While you study he only nods, and during talking, such as a
+lecture, he sits still. The alarm always comes before the music. Turn it off in Settings.
+
 During a block he answers briefly and without sound. If you play with him too much, he tells you to study and
 ignores you for 3 minutes. Outside a block he sleeps with the camera off. Click him to wake him up (in the app: click
 him, then Play with Hoot). He goes back to sleep after 3 minutes.
@@ -143,6 +147,10 @@ It works with the default port, 4747.
 Video is checked on this computer, a few pictures a second, and is never saved or sent. The page is
 not allowed to connect to anything except this local server. The face-tracking library (Google
 MediaPipe) tries to send usage statistics, and that rule blocks it.
+
+When something plays on the computer, the app listens to that sound to find the beat. It never uses the microphone, and every piece of
+sound is measured on this computer and forgotten at once. GNOME and other Linux desktops show their microphone sign for any program
+that listens, so you may see it while music plays. With "Dance to my music" off in Settings, the app does not listen at all.
 
 Your log is one file, `focusx.json`, with one backup per day beside it. The installed app keeps it in
 `%APPDATA%\focusX\data` (Windows) or `~/.config/focusX/data` (Linux). From this folder it is `data/`. It also keeps the head angles (numbers
@@ -184,6 +192,9 @@ pen", you choose the page (or let it follow your computer) and the colour of the
   clothes and physics come by themselves.
 - `web/held.js` decides which part of the picture shows your hand and what your friend says. `web/held-worker.js` names the thing.
   To teach it a new thing, add words to `tools/make-things.py`, run it, and add a remark and an icon.
+- `web/beat.js` finds the beat and tells music from talking, `web/ears.js` gives it the sound (`desktop/ears.js` on Linux), and
+  `web/dance.js` keeps the moves in `web/hoot.css` in time. Tuned on 28 pieces of music and 32 recordings of
+  talking and noise, then tried on 26 new ones: none of 17 talks made him dance, 8 of 9 songs did. `node tests/music.mjs <path to the app>` plays a song and watches the friend dance.
 - `web/attention.js` decides what a look means, `web/engine.js` is the clock, `web/stats.js` the report numbers.
   None of them touch the browser, so `npm test` covers them without a camera.
 - The angles in `web/attention.js` were tuned on the Pointing'04 head pose pictures (15 people, set-up on one
