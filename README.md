@@ -29,7 +29,24 @@ desktop apps to use it.
 - **Throw him** and he flies, bounces off the edges and lands at the bottom of the screen.
 - **Look away** and he gets big and red, and the alarm rings.
 - **Report**, **Settings** and the camera set-up open in a normal window. Close it and Hoot stays.
+- **He is there when you turn on the computer**, if you tick that box on the first page. After you log in he appears by
+  himself, with the camera off, and says hello again when you open the laptop. Change it any time in Settings.
 - **Quit** is in his panel too. A running block is saved first.
+
+## Update to a new version
+
+focusX talks to nobody, so it cannot tell you about a new version. Look at
+**[Releases](https://github.com/manishhsuthar/focusX/releases/latest)** now and then. To update, **Quit** focusX, download the new
+file and install it over the old one:
+
+| You have | Do this |
+|---|---|
+| Windows | Open the new `focusX-Windows-….exe` |
+| Ubuntu, Debian, Mint | `sudo apt install ./focusX-Linux-….deb` |
+| AppImage | Allow the new file to run as a program and open it once. Then you can delete the old file |
+| The folder from git | `git pull`, then `npm install` |
+
+Your friend, its clothes, your subjects and your whole study log stay.
 
 ## Or run it from this folder
 
@@ -154,6 +171,7 @@ pen", you choose the page (or let it follow your computer) and the colour of the
 
 ## For developers
 
+- `tests/update.mjs` installs an old version, updates it and logs in again, to see that nothing gets lost. It runs on GitHub.
 - `npm test` checks the logic, `npm run dist` builds the installer for the system you are on, and
   `node tests/smoke.mjs dist/linux-unpacked/focusx pictures` starts the finished app and uses it like a new user. GitHub does all of
   this on Windows and Linux for every change. A tag like `v1.0.0` publishes a release.
