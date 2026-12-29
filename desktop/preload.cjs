@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('desktop', {
   publish: send('publish'),
   window: send('window'),
   left: send('left'),
+  startup: (on) => ipcRenderer.invoke('startup', on),      // true or false changes it, nothing only asks
   onCommand: listen('command'),
   // the floating Hoot
   ready: send('ready'),

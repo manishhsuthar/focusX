@@ -23,6 +23,7 @@
       "desktop/main.js",
       "desktop/preload.cjs",
       "desktop/join.js",
+      "desktop/startup.js",
       "desktop/icon.png",
       "server.js",
       "web/**/*",

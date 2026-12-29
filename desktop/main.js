@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '../server.js';
 import { bringHome } from './join.js';
+import { startup } from './startup.js';
 
 const ROOT = path.dirname(import.meta.dirname);
 const PORT = Number(process.env.FOCUSX_PORT) || 4747;
@@ -13,6 +14,7 @@ const INSTALLED = !process.defaultApp;      // not app.isPackaged: that is alway
 const STRAY = !INSTALLED && app.isPackaged && !process.env.FOCUSX_DATA;      // here 1.0.0 mixed them up and began a second log
 const DATA = process.env.FOCUSX_DATA || path.join(INSTALLED ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
 const SITE = `http://127.0.0.1:${PORT}`;
+const LOGIN = startup(app, ROOT, INSTALLED);     // the computer's list of programs that start by themselves
 const ICON = path.join(import.meta.dirname, 'icon.png');
 const EDGE = 12;                 // how far Hoot starts from the corner of the screen
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -175,6 +177,13 @@ on('publish', () => full, (next) => {
   if (study && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
   if (!study && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
 });
+ipcMain.handle('startup', (event, on) => {
+  if (event.sender !== full?.webContents) return null;
+  try {
+    if (typeof on === 'boolean') LOGIN.set(on);
+    return LOGIN.get();
+  } catch { return null; }          // a computer that does not let us: the page then hides the switch
+});
 on('window', () => full, (what) => (what === 'show' ? showFull() : hideFull()));
 on('ready', () => owl, () => {
   place();
@@ -257,6 +266,7 @@ else {
       return app.quit();
     }
     setInterval(ensureServer, 5000);
+    try { LOGIN.refresh(); } catch { /* it can wait until the next start */ }
     anchor = loadAnchor();
     makeOwl();
     makeSky();
