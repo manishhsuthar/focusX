@@ -23,7 +23,8 @@ test('both ends of the bridge use the same channels', () => {
   for (const channel of names(bridge, /listen\('(\w+)'\)/g)) assert.ok(main.includes(`send('${channel}'`), channel);
 });
 
-test('the app never asks app.isPackaged', () => {
+test('app.isPackaged does not decide where the log is', () => {
   // With the electron package of Arch Linux it is true for an app that runs from its folder, and then your log seems to be gone.
-  assert.doesNotMatch(file('desktop/main.js'), /app\.isPackaged(?!:)/);
+  assert.deepEqual(file('desktop/main.js').split('\n').filter((line) => line.includes('app.isPackaged')).map((line) => line.split(' ')[1]), ['INSTALLED', 'STRAY']);
+  assert.match(file('desktop/main.js'), /^const INSTALLED = !process\.defaultApp;/m);
 });

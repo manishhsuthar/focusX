@@ -5,10 +5,12 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '../server.js';
+import { bringHome } from './join.js';
 
 const ROOT = path.dirname(import.meta.dirname);
 const PORT = Number(process.env.FOCUSX_PORT) || 4747;
 const INSTALLED = !process.defaultApp;      // not app.isPackaged: that is always true with the electron package of Arch Linux
+const STRAY = !INSTALLED && app.isPackaged && !process.env.FOCUSX_DATA;      // here 1.0.0 mixed them up and began a second log
 const DATA = process.env.FOCUSX_DATA || path.join(INSTALLED ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
 const SITE = `http://127.0.0.1:${PORT}`;
 const ICON = path.join(import.meta.dirname, 'icon.png');
@@ -248,6 +250,7 @@ else {
       done(ours(requestingUrl) && allowed.has(name) && !mediaTypes?.includes('audio')));
     session.defaultSession.setPermissionCheckHandler((_wc, name, origin) => ours(origin) && allowed.has(name));
 
+    if (STRAY) await bringHome(DATA, path.join(app.getPath('userData'), 'data')).catch((err) => console.error('Could not join the two study logs:', err.message));
     if (!await ensureServer()) {
       dialog.showErrorBox('focusX could not start', `Another program is using port ${PORT}. Close it, or restart the computer, then try again.`);
       quitting = true;
