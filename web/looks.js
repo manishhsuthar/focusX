@@ -47,12 +47,12 @@ export function nextExam(subjects, now) {
     .filter((e) => e.days >= 0).sort((a, b) => a.days - b.days)[0] ?? null;
 }
 
-/** What he wears right now. "By the day" follows exams first, then holidays, then the hour. */
-export function lookFor(outfit, now, { exam = null, asleep = false, studying = false } = {}) {
+/** What he wears right now. "By the day" follows the music first, then exams, holidays and the hour. */
+export function lookFor(outfit, now, { exam = null, asleep = false, studying = false, music = false } = {}) {
   const feast = holiday(now);
   const part = partOfDay(now);
   const byDay = {
-    head: exam?.days === 0 ? 'grad' : feast === 'christmas' ? 'santa' : feast === 'newyear' ? 'party' : part === 'night' && asleep ? 'nightcap' : 'none',
+    head: music ? 'headphones' : exam?.days === 0 ? 'grad' : feast === 'christmas' ? 'santa' : feast === 'newyear' ? 'party' : part === 'night' && asleep ? 'nightcap' : 'none',
     neck: feast ? 'scarf' : 'none',
   };
   const { colour, head, eyes, neck } = outfit;

@@ -1,6 +1,7 @@
 // The floating Hoot of the desktop app. He shows what the app reports and passes on what you press. No study logic here.
 import { choices, h, showTime } from './dom.js';
 import { draw, dress } from './hoot.js';
+import { dancer } from './dance.js';
 import { friendPicker, wardrobe, welcome } from './wardrobe.js';
 
 const { desktop } = window;
@@ -24,6 +25,7 @@ const time = h('span');
 const camera = h('i', { title: 'Camera on' });
 const pill = h('div', { class: 'pill', hidden: true }, camera, time);
 $('owl').append(bubble, button, pill);
+const follow = dancer($('owl'));
 
 function setOpen(open) {
   if (open && !view) return;
@@ -272,6 +274,8 @@ function render() {
   }
   if (hoot.look && JSON.stringify(hoot.look) !== worn) { worn = JSON.stringify(hoot.look); dress($('owl'), hoot.look); }
   $('owl').dataset.mood = hoot.mood;
+  $('owl').toggleAttribute('data-nod', hoot.nod);
+  follow(hoot.nod || hoot.mood === 'dance' ? state.music : null);
   $('owl').style.setProperty('--dx', hoot.dx);
   $('owl').style.setProperty('--dy', hoot.dy);
   if (bubble.textContent !== hoot.say) bubble.textContent = hoot.say;

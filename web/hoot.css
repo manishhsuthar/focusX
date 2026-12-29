@@ -86,7 +86,7 @@
 .hoot .wing.left { transform-origin: 34px 104px; } .hoot .wing.right { transform-origin: 166px 104px; }
 .hoot .brow { transition: transform 0.2s; opacity: 0; }
 .hoot .brow.left { transform-origin: 67px 55px; } .hoot .brow.right { transform-origin: 133px 55px; }
-.hoot :is(.joy, .shut, .spiral, .woozy, .cheek, .grin, .mouth, .prop, .hand, .heart, .zzz, .drop, .sparks) { opacity: 0; transition: opacity 0.15s; }
+.hoot :is(.joy, .shut, .spiral, .woozy, .cheek, .grin, .mouth, .prop, .hand, .heart, .zzz, .drop, .sparks, .notes) { opacity: 0; transition: opacity 0.15s; }
 @keyframes breathe { 50% { transform: scale(1.012, 0.985); } }
 @keyframes blink { 0%, 94%, 100% { transform: translateY(-62px); } 97% { transform: none; } }
 
@@ -148,6 +148,38 @@
 .hoot[data-mood="read"] .lid { transform: translateY(-38px); animation: none; }
 .hoot[data-mood="curious"] .bird { transform: rotate(-7deg); animation: none; transition: transform 0.3s; }
 .hoot[data-mood="curious"] .brow { opacity: 1; } .hoot[data-mood="curious"] .brow.right { transform: translateY(-9px); }
+
+/* Music plays. One beat takes half a second here, dance.js stretches it to the song. Every move is down on the beat. */
+.hoot .tune { fill: #f7cf57; stroke: #17332a; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+.hoot[data-mood="dance"] :is(.cheek, .grin, .notes) { opacity: 1; }
+.hoot[data-mood="dance"] .lip, .hoot[data-mood="dance"] [data-wear^="sky:"] { display: none; }      /* the notes float where the sun is */
+.hoot[data-mood="dance"] .tune { animation: dance-note 2s ease-out infinite; } .hoot[data-mood="dance"] .tune.two { animation-delay: -1s; }
+.hoot[data-mood="dance"] .wing { transition: none; }
+.hoot[data-mood="dance"] .bird { animation: dance-sway 1s linear infinite; }
+.hoot[data-mood="dance"] .wing.left { animation: dance-flap-left 0.5s linear infinite; } .hoot[data-mood="dance"] .wing.right { animation: dance-flap-right 0.5s linear infinite; }
+.hoot[data-mood="dance"]:is([data-move="0"], [data-move="2"]) .joy { opacity: 1; } .hoot[data-mood="dance"]:is([data-move="0"], [data-move="2"]) .lid { transform: none; animation: none; }
+.hoot[data-mood="dance"][data-move="1"] .bird { animation-name: dance-bounce; animation-duration: 0.5s; }
+.hoot[data-mood="dance"][data-move="1"] .wing.left { animation: dance-up-left 1s linear infinite; } .hoot[data-mood="dance"][data-move="1"] .wing.right { animation: dance-up-right 1s linear infinite; }
+.hoot[data-mood="dance"][data-move="2"] .bird { animation-name: dance-turn; animation-duration: 2s; }
+.hoot[data-mood="dance"][data-move="3"] .bird { animation-name: dance-jump; }
+.hoot[data-mood="dance"][data-move="3"] .wing.left { animation: dance-cheer-left 1s linear infinite; } .hoot[data-mood="dance"][data-move="3"] .wing.right { animation: dance-cheer-right 1s linear infinite; }
+.hoot[data-mood="dance"][data-move="3"] .sparks { opacity: 1; }
+@keyframes dance-sway { 0%, 100% { transform: rotate(-7deg) scale(1.035, 0.95); } 25% { transform: rotate(0deg) translateY(-7px) scale(0.985, 1.02); } 50% { transform: rotate(7deg) scale(1.035, 0.95); } 75% { transform: rotate(0deg) translateY(-7px) scale(0.985, 1.02); } }
+@keyframes dance-bounce { 0%, 100% { transform: scale(1.05, 0.93); } 50% { transform: translateY(-9px) scale(0.98, 1.025); } }
+@keyframes dance-turn {      /* side, side, once around */
+  0%, 100% { transform: rotate(-6deg) scale(1.03, 0.95); } 12% { transform: translateY(-6px); } 25% { transform: rotate(6deg) scale(1.03, 0.95); } 37% { transform: translateY(-6px); }
+  50% { transform: rotate(-4deg) scale(1.03, 0.95); } 62% { transform: translateY(-9px) scale(0.12, 1.02); } 75% { transform: scale(-1.03, 0.95); } 87% { transform: translateY(-9px) scale(-0.12, 1.02); }
+}
+@keyframes dance-jump { 0%, 100% { transform: scale(1.08, 0.88); } 14% { transform: translateY(-9px) scale(0.97, 1.05); } 28% { transform: translateY(-15px); } 42% { transform: translateY(-9px) scale(0.99, 1.02); } 50% { transform: scale(1.08, 0.9); } 75% { transform: rotate(4deg) scale(0.99, 1.01); } }
+@keyframes dance-flap-left { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(38deg); } }
+@keyframes dance-flap-right { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-38deg); } }
+@keyframes dance-up-left { 0%, 100% { transform: rotate(125deg); } 50% { transform: rotate(20deg); } }
+@keyframes dance-up-right { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(-125deg); } }
+@keyframes dance-cheer-left { 0%, 50%, 100% { transform: rotate(25deg); } 28% { transform: rotate(130deg); } 75% { transform: rotate(60deg); } }
+@keyframes dance-cheer-right { 0%, 50%, 100% { transform: rotate(-25deg); } 28% { transform: rotate(-130deg); } 75% { transform: rotate(-60deg); } }
+@keyframes dance-note { 0% { transform: translateY(14px) rotate(-8deg); opacity: 0; } 20%, 60% { opacity: 1; } 100% { transform: translateY(-26px) rotate(12deg); opacity: 0; } }
+.hoot[data-nod]:is([data-mood="calm"], [data-mood="read"]) .bird { animation: dance-nod 1s linear infinite; }      /* while you study */
+@keyframes dance-nod { 0%, 100% { transform: rotate(-1.4deg) scale(1.012, 0.978); } 25%, 75% { transform: scale(0.998, 1.004); } 50% { transform: rotate(1.4deg) scale(1.012, 0.978); } }
 
 /* You drifted */
 .hoot:is([data-mood="alarm"], [data-mood="phone"]) .bird { animation: shake 0.16s linear infinite alternate; }

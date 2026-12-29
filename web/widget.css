@@ -6,6 +6,7 @@ body.widget { font-size: 15.5px; line-height: 1.45; user-select: none; }
 .right #stack { right: 0; align-items: flex-end; } .left #stack { left: 0; align-items: flex-start; }
 
 .widget .hoot { position: static; width: 158px; padding: 6px 14px 4px; pointer-events: auto; }
+.widget .hoot[data-mood="dance"] { padding-top: 24px; }      /* room to jump, also with ears and a party hat */
 .widget .hoot .owl { width: 128px; cursor: grab; touch-action: none; }
 .widget .hoot[data-size="small"] .owl { width: 94px; }
 .widget .hoot[data-size="big"] { width: 198px; } .widget .hoot[data-size="big"] .owl { width: 168px; }

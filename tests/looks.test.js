@@ -60,3 +60,10 @@ test('everything in the wardrobe is drawn', () => {
     }
   }
 });
+
+test('music puts headphones on, but never over your own choice', () => {
+  const noon = new Date(2026, 11, 25, 12).getTime();
+  assert.equal(lookFor(OUTFIT, noon, { music: true }).head, 'headphones');
+  assert.equal(lookFor(OUTFIT, noon).head, 'santa');
+  for (const head of ['none', 'crown']) assert.equal(lookFor({ ...OUTFIT, head }, noon, { music: true }).head, head);
+});

@@ -9,9 +9,11 @@ const SAY = {
   comfort: ['Hard one? Small steps.', 'It gets easier. One line at a time.'], yawn: ['Sleepy? Drink some water.'], point: ['Up there? Your work is down here.'],
   bump: ['Boom!'], surprise: ['What happened?!'], smile: ['Nice smile!', 'That is better!'], wink: ['Our secret.'], enough: ['Play later. Study now!'],
   landed: ['Wheee! Again!', 'I can fly!', 'Ten out of ten!'], dizzy: ['The room is spinning…', 'Too fast! So dizzy…'], quake: ['Earthquake!', 'Hold on tight!', 'Careful with the laptop!'],
+  dance: ['I love this song!', 'Oh, this beat!', 'Turn it up!', 'My feet cannot stop!'],
   alarm: ['Hey! Look back!'], phone: ['Phone away!'], search: ['Where did you go?'], worry: ['Wake up! Stand and stretch.'],
 };
 const FINGER = 9;
+const SONGS = 5 * 60_000;       // he talks about the music at most this often
 
 /** A mitten hand. fingers: [x offset, angle, length] */
 function hand(name, fingers) {
@@ -117,6 +119,9 @@ export function draw(kind = 'owl') {
       hand('wave', [[-10, -14, 22], [-3, -4, 26], [4, 5, 25], [11, 16, 20]]), hand('love', [[-9, -8, 25], [10, 12, 22]])),
     svg('path', { class: 'heart', d: 'M186 50c-14 -12 -22 -20 -14 -29c6 -6 12 -2 14 3c2 -5 8 -9 14 -3c8 9 0 17 -14 29z' }),
     svg('g', { class: 'zzz' }, svg('text', { x: 168, y: 34 }, 'z'), svg('text', { x: 184, y: 18 }, 'z')),
+    svg('g', { class: 'notes' },
+      svg('path', { class: 'tune one', d: 'M2 38V14l22 -5v24a6.5 5.5 0 1 1 -4 -5V16l-14 3v19a6.5 5.5 0 1 1 -4 -5z' }),
+      svg('path', { class: 'tune two', d: 'M196 40V8h4q2 9 11 12q-2 7 -3 9q-2 -8 -8 -9v20a6.5 5.5 0 1 1 -4 -5z' })),
     svg('path', { class: 'drop', d: 'M170 40q9 13 0 18q-9 -5 0 -18z' }),
     svg('g', { class: 'sparks' }, [[8, 40], [30, 4], [172, 2], [204, 34], [208, 120], [-2, 118]].map(([x, y], i) => svg('path', { class: `s${i % 3}`, d: `M${x} ${y - 9}l3 6l6 3l-6 3l-3 6l-3 -6l-6 -3l6 -3z` }))));
 }
@@ -133,11 +138,27 @@ export class Hoot {
     this.name = 'Hoot';
     this.turn = {};
     this.base = null;
+    this.groove = '';
+    this.sang = 0;
     this.set('sleep');
     document.body.append(this.el);
   }
 
   #show(mood) { if (this.el.dataset.mood !== mood) this.el.dataset.mood = mood; }
+
+  /** What he does when nothing special happens. Music gets him up, even from sleep. */
+  get #resting() { return this.groove === 'dance' && ['sleep', 'calm', 'rest', 'wait'].includes(this.base) ? 'dance' : this.base; }
+
+  /** Music plays: 'dance' with everything he has, or 'nod' so he does not disturb you. '' when it is over. */
+  dance(groove) {
+    if (groove === this.groove) return;
+    this.groove = groove;
+    this.el.toggleAttribute('data-nod', groove === 'nod');
+    if (!this.timer) this.#show(this.#resting);
+    if (groove !== 'dance' || Date.now() - this.sang < SONGS) return;
+    this.sang = Date.now();
+    this.greet(this.#line('dance'), 5000);
+  }
 
   say(text, icon = '') {
     this.bubble.textContent = text;
@@ -160,7 +181,7 @@ export class Hoot {
     if (this.timer && !loud) return;
     clearTimeout(this.timer);
     this.timer = null;
-    this.#show(mood);
+    this.#show(this.#resting);
     this.say(this.#line(mood));
   }
 
@@ -171,7 +192,7 @@ export class Hoot {
     this.say(quiet && ['smile', 'wink'].includes(name) ? '' : this.#line(name));
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.#show(this.base);
+      this.#show(this.#resting);
       this.say(this.#line(this.base));
     }, name === 'enough' ? 4500 : 2600);
   }
@@ -183,7 +204,7 @@ export class Hoot {
     this.say(text, icon);
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.#show(this.base);
+      this.#show(this.#resting);
       this.say(this.#line(this.base));
     }, 5500);
   }
@@ -198,7 +219,7 @@ export class Hoot {
   /** Everything another window needs to show the same friend. */
   get state() {
     const { style, dataset, hidden } = this.el;
-    return { mood: dataset.mood, say: this.bubble.hidden ? '' : this.bubble.textContent, icon: this.bubble.dataset.icon ?? '', dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
+    return { mood: dataset.mood, nod: this.groove === 'nod', say: this.bubble.hidden ? '' : this.bubble.textContent, icon: this.bubble.dataset.icon ?? '', dx: style.getPropertyValue('--dx'), dy: style.getPropertyValue('--dy'), hidden, look: this.wearing };
   }
 
   dress(look) {
@@ -214,10 +235,10 @@ export class Hoot {
   }
 
   /** Says something for a while, unless he is busy reacting. */
-  greet(text) {
+  greet(text, ms = 12_000) {
     if (this.timer) return;
     this.say(text);
-    setTimeout(() => { if (this.bubble.textContent === text) this.say(''); }, 12_000);
+    setTimeout(() => { if (this.bubble.textContent === text) this.say(''); }, ms);
   }
 
   watching(on) {
