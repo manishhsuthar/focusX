@@ -25,6 +25,29 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - name: Update 1.0.0 like someone who already has it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v1.0.0 --pattern '*.exe' --dir old
+          $folder = "$env:LOCALAPPDATA/Programs/focusX"
+          function install($file) { Start-Process (Get-Item $file) -ArgumentList '/S' -Wait }
+          function check($step) { node tests/update.mjs $step "$folder/focusX.exe"; if ($LASTEXITCODE) { exit 1 } }
+          install old/focusX-*.exe; check old
+          install dist/focusX-*.exe; check new
+          install dist/focusX-*.exe; check again
+          Start-Process "$folder/Uninstall focusX.exe" -ArgumentList '/S' -Wait; check gone
+      - name: Update 1.0.0 like someone who already has it (Linux)
+        if: runner.os == 'Linux'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v1.0.0 --pattern '*.deb' --dir old
+          check() { dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" node tests/update.mjs $1 /opt/focusX/focusx; }
+          sudo apt-get install -y ./old/focusX-*.deb; check old
+          sudo apt-get install -y ./dist/focusX-*.deb; check new
+          sudo apt-get install -y --reinstall ./dist/focusX-*.deb; check again
+          sudo apt-get remove -y focusx; check gone
       - name: Install it and use it like a new user (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
