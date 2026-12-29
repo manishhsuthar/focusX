@@ -51,6 +51,11 @@
       "category": "Education",
       "artifactName": "focusX-Linux-${version}.${ext}",
       "maintainer": "Manish Suthar <162975477+manishhsuthar@users.noreply.github.com>"
+    },
+    "deb": {
+      "recommends": [
+        "pulseaudio-utils"
+      ]
     }
   },
   "devDependencies": {

@@ -46,11 +46,12 @@ async function connect(url, pictures) {
   };
 }
 
-/** Starts the app and waits for its three windows. env says where the study log is and which port to use. */
-export async function start(exe, { env = {}, args = [], port = 4747, pictures } = {}) {
+/** Starts the app and waits for its three windows. env says where the study log is and which port to use. The pretended camera also beeps
+ *  instead of the sound of the computer on Windows, so the music test goes without it. */
+export async function start(exe, { env = {}, args = [], port = 4747, pictures, camera = true } = {}) {
   if (pictures) mkdirSync(pictures, { recursive: true });
   const app = spawn(path.resolve(exe), [
-    `--remote-debugging-port=${DEBUG}`, '--use-fake-device-for-media-stream', '--mute-audio', ...args,
+    `--remote-debugging-port=${DEBUG}`, '--mute-audio', ...(camera ? ['--use-fake-device-for-media-stream'] : []), ...args,
     ...(process.platform === 'linux' ? ['--ozone-platform=x11'] : []),
   ], { env: { ...process.env, ...env }, stdio: 'inherit' });
   const ended = new Promise((done) => app.once('exit', done));

@@ -71,9 +71,43 @@ jobs:
             dist/focusX-*.deb
           retention-days: 7
 
+  # In a job of its own, because the pretended sound card comes from somebody else. Nothing from here is ever published.
+  music:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: 'installer-${{ runner.os }}', path: dist }
+      - name: Pretend there is a sound card (Windows)
+        if: runner.os == 'Windows'
+        uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - name: Play a song and watch the friend dance (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/focusX-*.exe) -ArgumentList '/S' -Wait
+          node tests/music.mjs "$env:LOCALAPPDATA/Programs/focusX/focusX.exe" pictures
+      - name: Play a song and watch the friend dance (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y pulseaudio ./dist/focusX-*.deb
+          pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=room && pactl set-default-sink room
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" node tests/music.mjs /opt/focusX/focusx pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'music-${{ runner.os }}', path: pictures, if-no-files-found: ignore, retention-days: 7 }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, music]
     runs-on: ubuntu-latest
     permissions:
       contents: write

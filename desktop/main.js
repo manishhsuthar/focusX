@@ -18,7 +18,7 @@ const SITE = `http://127.0.0.1:${PORT}`;
 const LOGIN = startup(app, ROOT, INSTALLED);     // the computer's list of programs that start by themselves
 const EARS = ears({
   send: (bytes) => { if (!quitting && full) full.webContents.send('sound', bytes); },
-  inPage: () => full.webContents.executeJavaScript('focusXListen().catch((err) => console.warn(err.message)); 0', true),      // true: Windows wants a click for this
+  inPage: () => full.webContents.executeJavaScript('window.focusXListen?.().catch((err) => console.warn(err.message)); 0', true),      // true: Windows wants a click for this
 });
 const ICON = path.join(import.meta.dirname, 'icon.png');
 const EDGE = 12;                 // how far Hoot starts from the corner of the screen
