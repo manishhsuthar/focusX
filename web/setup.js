@@ -2,7 +2,7 @@
 import { choices, h } from './dom.js';
 import { friendPicker, wardrobe, yourName } from './wardrobe.js';
 
-export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, paintPage, outfit, wear, friend, befriend, callMe, startup, startWithComputer, refresh }) {
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, paintPage, outfit, wear, friend, befriend, callMe, startup, startWithComputer, canHear, hearMusic, refresh }) {
   const s = doc.settings;
   const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
   const number = (key, min, max) => h('input', {
@@ -57,6 +57,8 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
         h('input', { type: 'checkbox', checked: s.watchPhone, onchange: change(s, 'watchPhone') })),
       setting('Talk about things in my hand', 'Your friend knows a calculator, money, earbuds, a mouse, a watch, a pen and more. The pictures never leave this computer.',
         h('input', { type: 'checkbox', checked: s.things, onchange: change(s, 'things') })),
+      canHear ? setting('Dance to my music', 'Your friend hears the beat of what this computer plays, never the microphone, and keeps none of it. While you study it only nods. On Linux your desktop may show its microphone sign then.',
+        h('input', { type: 'checkbox', checked: s.dance, onchange: (e) => { s.dance = e.target.checked; save(); hearMusic(); } })) : null,
       setting('Alarm when you look away', 'Repeats until you look back. Loud gets louder the longer you are away.',
         h('select', { onchange: change(s, 'alarm') }, Object.entries({ loud: 'Loud', soft: 'Soft', off: 'Off' }).map(([v, name]) => h('option', { value: v, selected: s.alarm === v }, name)))),
       h('div', { class: 'setting' }, h('span', {}, 'Hear the alarm', h('small', {}, 'Set your laptop volume so you cannot ignore it.')), h('button', { 'data-icon': 'sound', onclick: testAlarm }, 'Test alarm')),

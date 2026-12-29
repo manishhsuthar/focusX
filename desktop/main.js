@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '../server.js';
+import { ears } from './ears.js';
 import { bringHome } from './join.js';
 import { startup } from './startup.js';
 
@@ -15,6 +16,10 @@ const STRAY = !INSTALLED && app.isPackaged && !process.env.FOCUSX_DATA;      // 
 const DATA = process.env.FOCUSX_DATA || path.join(INSTALLED ? app.getPath('userData') : ROOT, 'data');      // an installed app may not write in its own folder
 const SITE = `http://127.0.0.1:${PORT}`;
 const LOGIN = startup(app, ROOT, INSTALLED);     // the computer's list of programs that start by themselves
+const EARS = ears({
+  send: (bytes) => { if (!quitting && full) full.webContents.send('sound', bytes); },
+  inPage: () => full.webContents.executeJavaScript('focusXListen().catch((err) => console.warn(err.message)); 0', true),      // true: Windows wants a click for this
+});
 const ICON = path.join(import.meta.dirname, 'icon.png');
 const EDGE = 12;                 // how far Hoot starts from the corner of the screen
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -164,6 +169,7 @@ let leaving = false;
 async function leave() {
   if (leaving) return;
   leaving = true;
+  EARS.stop();
   full.webContents.send('command', { name: 'leave' });
   await Promise.race([new Promise((done) => ipcMain.once('left', done)), sleep(2500)]);
   quitting = true;
@@ -195,6 +201,7 @@ ipcMain.handle('startup', (event, on) => {
     return LOGIN.get();
   } catch { return null; }          // a computer that does not let us: the page then hides the switch
 });
+ipcMain.handle('hear', (event, on) => (event.sender === full?.webContents ? EARS.hear(on === true) : false));
 on('window', () => full, (what) => (what === 'show' ? showFull() : hideFull()));
 on('ready', () => owl, () => {
   place();
@@ -268,6 +275,10 @@ else {
     const ours = (url) => !!url && new URL(url).origin === SITE;
     session.defaultSession.setPermissionRequestHandler((_wc, name, done, { requestingUrl, mediaTypes }) =>
       done(ours(requestingUrl) && allowed.has(name) && !mediaTypes?.includes('audio')));
+    // Windows: our hidden page may hear what the computer plays, and gets its own picture with it, never your screen.
+    session.defaultSession.setDisplayMediaRequestHandler((request, done) => {
+      if (process.platform === 'win32' && !quitting && request.frame === full?.webContents.mainFrame) done({ video: request.frame, audio: 'loopback' }); else done({});
+    });
     session.defaultSession.setPermissionCheckHandler((_wc, name, origin) => ours(origin) && allowed.has(name));
 
     if (STRAY) await bringHome(DATA, path.join(app.getPath('userData'), 'data')).catch((err) => console.error('Could not join the two study logs:', err.message));

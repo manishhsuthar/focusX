@@ -1,0 +1,92 @@
+// What your friend hears: the music this computer plays, never the microphone. Every piece of sound is measured by beat.js and forgotten.
+// On Linux the desktop app sends the sound here (desktop/ears.js), on Windows the page may ask for it.
+import { Beat, RATE } from './beat.js';
+
+const AGAIN = 10_000;            // Windows: after silence, how long until it listens again. Listening all the time would keep the laptop from sleeping
+const SILENCE = 2500;
+
+export class Ears {
+  constructor(desktop, changed) {
+    Object.assign(this, { desktop, changed });
+    this.source = null;
+    this.music = null;           // null, or { every, at, clear }: milliseconds from beat to beat, the clock time of one beat
+    this.deaf = false;           // while the alarm rings
+    this.on = false;
+    this.beat = new Beat();
+    this.#forget();
+    desktop.onSound((bytes) => {
+      if (bytes) this.#take(Float32Array.from(new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), (v) => v / 32768)); else this.#forget();
+    });
+    window.focusXListen = () => this.#windows();
+  }
+
+  /** Starts or stops listening. Says if this computer can do it. */
+  async hear(on) {
+    this.on = on;
+    clearTimeout(this.again);
+    if (!on) { this.track?.stop(); this.#forget(); }
+    return this.desktop.hear(on);
+  }
+
+  #forget() {
+    this.beat.reset();
+    this.heard = 0;
+    this.start = Infinity;
+    this.#tell(null);
+  }
+
+  #tell(music) {
+    if (music === this.source) return;
+    this.source = music;
+    this.music = music && { every: music.every * 1000, at: this.start + music.at * 1000, clear: music.clear };
+    this.changed();
+  }
+
+  #take(samples) {
+    if (this.deaf) { if (this.heard) this.#forget(); return; }
+    this.heard += samples.length;
+    // Sound never comes early, only late. So the earliest piece says when it all began; the little extra follows a slow clock.
+    this.start = Math.min(this.start + samples.length / RATE, Date.now() - (this.heard / RATE) * 1000);
+    this.beat.push(samples);
+    this.#tell(this.beat.music);
+  }
+
+  /** Windows hands out the sound of the computer only together with a picture. It gets the picture of this hidden page, for one moment. */
+  async #windows() {
+    if (!this.on || this.track?.readyState === 'live') return;
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    stream.getVideoTracks().forEach((t) => t.stop());
+    const [track] = stream.getAudioTracks();
+    this.track = track;
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    const thin = thinner();
+    let loud = Date.now();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const samples = new Float32Array(value.numberOfFrames);
+      value.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+      const few = thin(samples, value.sampleRate);
+      value.close();
+      if (few.some((v) => Math.abs(v) > 1e-3)) loud = Date.now();
+      if (Date.now() - loud > SILENCE) track.stop();
+      if (few.length) this.#take(few);
+    }
+    this.track = null;
+    this.#forget();
+    if (this.on) this.again = setTimeout(() => this.desktop.hear(true), AGAIN);
+  }
+}
+
+/** Fewer samples a second: each new one is the average of the old ones it stands for. */
+export function thinner() {
+  let [sum, count, due] = [0, 0, 0];
+  return (samples, rate) => {
+    const out = [];
+    for (const v of samples) {
+      sum += v; count += 1; due += RATE;
+      if (due >= rate) { out.push(sum / count); due -= rate; sum = 0; count = 0; }
+    }
+    return Float32Array.from(out);
+  };
+}

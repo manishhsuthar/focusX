@@ -4,6 +4,7 @@ import { CALIBRATION_VERSION, DEFAULT_CALIBRATION, LOOK, createAttention, fit, m
 import { Block, FOCUS, isDistraction, suggestLength } from './engine.js';
 import { Alarm } from './alarm.js';
 import { Hoot } from './hoot.js';
+import { Ears } from './ears.js';
 import { Held, remark, worthSaying } from './held.js';
 import { Reactions } from './reactions.js';
 import { greeting, isLate, lookFor, nextExam, outfitFrom, partOfDay } from './looks.js';
@@ -14,7 +15,7 @@ import { welcome } from './wardrobe.js';
 import { FRIENDS, changeFriend, cleanName, friendFrom } from './friends.js';
 
 const DEFAULTS = {
-  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, things: true, buddy: 'on', theme: 'auto', marker: 'sun',
+  breakMin: 5, longBreakMin: 15, longEvery: 4, graceSec: 4, level: 'normal', alarm: 'loud', watchPhone: true, things: true, dance: true, buddy: 'on', theme: 'auto', marker: 'sun',
 };
 export const CAUSES = {
   pen: 'Playing with pen', thoughts: 'My own thoughts', people: 'People or noise', tired: 'Tired', hard: 'Topic was hard or boring',
@@ -158,6 +159,7 @@ function onTick(now, sample) {
 }
 
 function look(now, sample) {
+  groove();
   dressHoot(now);
   if (sample?.shake) shook(now, sample.shake);
   if (calibration) calibrationTick(now, sample);
@@ -177,7 +179,24 @@ function paintPage() {
   Object.assign(document.documentElement.dataset, { theme, marker });
 }
 
-const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; };
+const showHoot = () => { hoot.el.hidden = store.doc.settings.buddy === 'off'; hearMusic(); };
+
+let ears = null;                 // only in the desktop app
+let canHear = false;
+
+/** Music plays on this computer: he dances. While you study he only nods, and the alarm always comes first. */
+async function hearMusic() {
+  const { dance, buddy } = store.doc.settings;
+  if (ears) canHear = await ears.hear(dance && buddy !== 'off');
+}
+
+function groove() {
+  if (!ears) return;
+  ears.deaf = alarm.on;
+  const studying = block && !pausedFor;
+  const still = !ears.music || alarm.on || calibration || (studying && store.doc.settings.buddy !== 'on');
+  hoot.dance(still ? '' : studying ? 'nod' : 'dance');
+}
 
 const TOYS = 3;                  // after this many throws in a block he stops playing, so you keep studying
 let toys = 0;
@@ -209,7 +228,7 @@ function dressHoot(now) {
   const { kind, name, size } = friendFrom(store.doc.settings.friend);
   hoot.meet(name);
   const exam = nextExam(store.doc.subjects, now);
-  hoot.dress({ ...lookFor(outfitFrom(store.doc.settings.outfit), now, { exam, asleep: hoot.base === 'sleep', studying: !!block }), kind, size });
+  hoot.dress({ ...lookFor(outfitFrom(store.doc.settings.outfit), now, { exam, asleep: hoot.base === 'sleep' && !hoot.groove, studying: !!block, music: !!hoot.groove }), kind, size });
   const hour = isLate(now) ? 'late' : partOfDay(now);
   if (block || ui.stage !== 'plan' || greeted === hour) return;
   greeted = hour;
@@ -874,7 +893,7 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, paintPage, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, startup, startWithComputer, refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, paintPage, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, startup, startWithComputer, canHear, hearMusic, refresh: () => openPage('setup') });
   if (page === 'study' && ['welcome', 'plan'].includes(ui.stage)) show(ui.stage);
 }
 
@@ -893,7 +912,7 @@ function publish() {
     note: $('banner').hidden ? '' : $('banner').textContent,
     time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
     startup, askStartup: startup === false && !store.doc.settings.askedStartup && !!(store.doc.settings.met || store.doc.blocks.length),
-    playful: playful(), quake, marker: store.doc.settings.marker,
+    music: ears?.music ?? null, playful: playful(), quake, marker: store.doc.settings.marker,
     today: studied ? `Today: ${duration(studied)} of real focus` : '',
     what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
     plan: stage === 'plan' ? {
@@ -958,6 +977,8 @@ async function startWithComputer(on) {
 async function connectDesktop() {
   document.documentElement.classList.add('desktop');
   startup = await desktop.startup();
+  ears = new Ears(desktop, () => { groove(); dressHoot(Date.now()); publish(); });
+  hearMusic();
   desktop.onCommand(({ name, value }) => {
     const [stage, act] = COMMANDS[name] ?? [];
     if (!act || (stage && stage !== ui.stage)) return;      // the other window was a moment behind

@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('desktop', {
   window: send('window'),
   left: send('left'),
   startup: (on) => ipcRenderer.invoke('startup', on),      // true or false changes it, nothing only asks
+  hear: (on) => ipcRenderer.invoke('hear', on),            // the music this computer plays
+  onSound: listen('sound'),
   onCommand: listen('command'),
   // the floating Hoot
   ready: send('ready'),
