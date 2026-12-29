@@ -233,6 +233,12 @@ function befriend(change) {
   return settings.friend;
 }
 
+/** You opened the laptop again: a wave first, then the greeting for this hour. */
+function sayHello() {
+  hoot.react('wave');
+  setTimeout(() => { greeted = ''; dressHoot(Date.now()); }, 2800);
+}
+
 /** Only for someone who has never used focusX. */
 const isNew = ({ settings, subjects, blocks }) => !settings.met && !subjects.length && !blocks.length;
 
@@ -930,6 +936,7 @@ const COMMANDS = {
   page: [null, (page) => { if (ui.stage !== 'focus' || page === 'study') openPage(page); }],
   hidden: [null, () => closeCalibration(false)],
   reload: [null, () => location.reload()],
+  awake: ['plan', () => sayHello()],
   leave: [null, async () => {
     finish();
     closeCalibration(false);

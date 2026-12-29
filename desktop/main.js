@@ -1,6 +1,6 @@
 // focusX as a desktop app. A full window stays hidden and does the work, Hoot floats on top in a small one, and while you
 // throw him around he is drawn in a third: the sky, as big as the screen, see-through, and clicks go straight through it.
-import { BrowserWindow, Menu, app, dialog, ipcMain, powerSaveBlocker, screen, session } from 'electron';
+import { BrowserWindow, Menu, app, dialog, ipcMain, powerMonitor, powerSaveBlocker, screen, session } from 'electron';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -148,6 +148,17 @@ function hideFull() {
   full.hide();
 }
 
+/** You opened the laptop again. The screens may have changed while it slept, and other windows may be in front. */
+function wakeUp() {
+  if (quitting || !state) return;
+  place();
+  if (!state.hoot.hidden) {
+    owl.setAlwaysOnTop(true);
+    owl.moveTop();
+  }
+  full.webContents.send('command', { name: 'awake' });
+}
+
 /** However the app is told to stop, the page first gets a moment to save a running block. */
 let leaving = false;
 async function leave() {
@@ -271,6 +282,7 @@ else {
     makeOwl();
     makeSky();
     makeFull();
+    powerMonitor.on('resume', () => setTimeout(wakeUp, 1500));       // first let the screens come back
     for (const change of ['display-metrics-changed', 'display-removed']) screen.on(change, () => { if (!quitting) place(); });
   });
 }
