@@ -40,14 +40,15 @@ export function friendPicker(friend, change) {
 export const yourName = (you, callMe) => h('label', { class: 'field' }, 'Your own name (optional)',
   h('input', { value: you, maxLength: LONGEST_NAME, autocomplete: 'off', oninput: (e) => callMe(e.target.value) }));
 
-/** The first start: who will study with you? */
-export function welcome({ friend, you, befriend, callMe, done }) {
+/** The first start: who will study with you? done(true or false) also says if focusX may start with the computer. */
+export function welcome({ friend, you, befriend, callMe, canStart, done }) {
   const picker = friendPicker(friend, befriend);
+  const early = h('input', { type: 'checkbox', checked: true });
   return {
     nodes: [h('h1', {}, 'Welcome! Who will ', h('mark', {}, 'study'), ' with you?'),
       h('p', { class: 'soft' }, 'Your friend stays on the screen, notices when you drift away and helps you come back.'),
-      picker.cards, h('form', { class: 'hello', onsubmit: (e) => { e.preventDefault(); done(); } }, picker.name, yourName(you, callMe),
-        h('div', { class: 'row go' }, h('button', { class: 'main', 'data-icon': 'go' }, 'Let’s go'))),
+      picker.cards, h('form', { class: 'hello', onsubmit: (e) => { e.preventDefault(); done(early.checked); } }, picker.name, yourName(you, callMe),
+        h('div', { class: 'go' }, canStart ? h('label', { class: 'tick' }, early, 'Appear when I turn on my computer') : null, h('button', { class: 'main', 'data-icon': 'go' }, 'Let’s go'))),
       h('p', { class: 'soft' }, 'You can change all of this later, and add hats, glasses and scarves. Everything stays on this computer.')],
     set: picker.set,
   };

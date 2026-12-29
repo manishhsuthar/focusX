@@ -56,6 +56,8 @@
 
 /* Choosing a friend */
 .hello { display: grid; gap: 14px; }
+.hello .go { display: grid; gap: 10px; justify-items: start; }
+.tick { display: flex; align-items: center; gap: 0.6em; cursor: pointer; }
 .friends { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .friends button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 4px 5px; }
 .friends button small { margin: 0; }

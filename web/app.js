@@ -239,7 +239,10 @@ const isNew = ({ settings, subjects, blocks }) => !settings.met && !subjects.len
 let hello = null;
 function renderWelcome() {
   const { settings } = store.doc;
-  hello = welcome({ friend: friendFrom(settings.friend), you: settings.you ?? '', befriend, callMe, done: meet });
+  hello = welcome({
+    friend: friendFrom(settings.friend), you: settings.you ?? '', befriend, callMe, canStart: startup !== null,
+    done: (early) => { if (startup !== null) startWithComputer(early); meet(); },
+  });
   $('welcome-body').replaceChildren(...hello.nodes);
 }
 
@@ -865,13 +868,14 @@ export function openPage(page) {
     $(`page-${b.dataset.page}`).hidden = b.dataset.page !== page;
   }
   if (page === 'report') renderReport($('page-report'), store.doc, CAUSES);
-  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, paintPage, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, refresh: () => openPage('setup') });
+  if (page === 'setup') renderSetup($('page-setup'), store.doc, { save, calibrate, addSubject, testAlarm: () => alarm.test(), showHoot, paintPage, outfit: outfitFrom(store.doc.settings.outfit), wear, friend: friendFrom(store.doc.settings.friend), befriend, callMe, startup, startWithComputer, refresh: () => openPage('setup') });
   if (page === 'study' && ['welcome', 'plan'].includes(ui.stage)) show(ui.stage);
 }
 
 /* ---------- the floating Hoot of the desktop app ---------- */
 
 let published = '';
+let startup = null;            // does focusX start with the computer? null: it cannot, as in a browser
 
 /** Tells the other window what to show. Called on every tick, sends only changes. */
 function publish() {
@@ -882,6 +886,7 @@ function publish() {
     stage, hoot: hoot.state, camera: camera.state, alarm: alarm.on && !calibration, paused: !!pausedFor, broken: store.broken,
     note: $('banner').hidden ? '' : $('banner').textContent,
     time: stage === 'focus' && !$('clock').classList.contains('covered') ? $('clock-text').textContent : stage === 'break' ? $('break-clock').textContent : '',
+    startup, askStartup: startup === false && !store.doc.settings.askedStartup && !!(store.doc.settings.met || store.doc.blocks.length),
     playful: playful(), quake, marker: store.doc.settings.marker,
     today: studied ? `Today: ${duration(studied)} of real focus` : '',
     what: $('focus-what').textContent, status: $('status').lastElementChild.textContent,
@@ -907,6 +912,7 @@ const COMMANDS = {
   poke: ['plan', () => pokeHoot()],
   wear: [null, ({ slot, item }) => wear(slot, item)],
   met: ['welcome', () => meet()],
+  startup: [null, (on) => startWithComputer(on)],
   friend: [null, (change) => befriend(change)],
   you: [null, (you) => callMe(you)],
   played: [null, (kind) => played(kind)],
@@ -934,8 +940,17 @@ const COMMANDS = {
   }],
 };
 
-function connectDesktop() {
+/** Your friend appears when you turn on the computer. The computer keeps the answer, the log only that you were asked. */
+async function startWithComputer(on) {
+  store.doc.settings.askedStartup = true;
+  save();
+  startup = await desktop.startup(on);
+  publish();
+}
+
+async function connectDesktop() {
   document.documentElement.classList.add('desktop');
+  startup = await desktop.startup();
   desktop.onCommand(({ name, value }) => {
     const [stage, act] = COMMANDS[name] ?? [];
     if (!act || (stage && stage !== ui.stage)) return;      // the other window was a moment behind
@@ -1002,7 +1017,7 @@ try {
   paintPage();
   showHoot();
   wire();
-  if (desktop) connectDesktop();
+  if (desktop) await connectDesktop();
   show(isNew(store.doc) ? 'welcome' : 'plan');
 } catch (err) {
   banner(`Could not open your study log. ${err.message}`);

@@ -32,6 +32,8 @@ body.widget { font-size: 15.5px; line-height: 1.45; user-select: none; }
 #panel button.main { padding: 9px 18px; }
 #panel .go { position: sticky; bottom: -15px; margin: 0 -15px -15px; padding: 10px 15px 13px; background: var(--page); border-top: 2px solid var(--rule); }     /* always in view, also on a small screen */
 #panel input, #panel textarea { width: 100%; min-height: 38px; padding: 6px 10px; user-select: text; }
+#panel input[type="checkbox"] { width: 18px; min-height: 18px; flex: none; }
+#panel .go .tick { color: var(--ink); }
 #panel label, #panel .soft { color: var(--soft); }
 #panel form { display: grid; gap: 9px; }
 #panel .chips { gap: 6px; }

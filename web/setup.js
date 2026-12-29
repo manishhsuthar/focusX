@@ -2,7 +2,7 @@
 import { choices, h } from './dom.js';
 import { friendPicker, wardrobe, yourName } from './wardrobe.js';
 
-export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, paintPage, outfit, wear, friend, befriend, callMe, refresh }) {
+export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm, showHoot, paintPage, outfit, wear, friend, befriend, callMe, startup, startWithComputer, refresh }) {
   const s = doc.settings;
   const change = (obj, key, parse = (v) => v) => (e) => { obj[key] = parse(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); };
   const number = (key, min, max) => h('input', {
@@ -48,6 +48,8 @@ export function renderSetup(page, doc, { save, calibrate, addSubject, testAlarm,
         ? `Last done ${new Date(doc.calibration.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Redo it when you move your laptop, book or chair.`
         : 'Teaches focusX where your screen and your book are.')),
       h('button', { 'data-icon': 'scan', onclick: async () => { if (await calibrate()) refresh(); } }, doc.calibration ? 'Set up again' : 'Set up camera')),
+      startup === null ? null : setting('Appear when I turn on my computer', 'After you log in, your friend is there by itself and waits for you. The camera stays off until you start.',
+        h('input', { type: 'checkbox', checked: startup, onchange: (e) => startWithComputer(e.target.checked) })),
       setting('How strict', 'Relaxed allows bigger head movements before it counts as looking away.',
         h('select', { onchange: change(s, 'level') }, ['relaxed', 'normal', 'strict'].map((v) => h('option', { value: v, selected: s.level === v }, v[0].toUpperCase() + v.slice(1))))),
       setting('Glance time (seconds)', 'Looking up for less than this is normal. After this the alarm starts.', number('graceSec', 2, 20)),

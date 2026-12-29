@@ -137,9 +137,12 @@ const PANELS = {
     const plain = h('button', { class: 'quiet', type: 'button', 'data-icon': 'camera-off', onclick: go(false) }, 'Without camera');
     const hint = h('p', { class: 'soft' }, 'The first start opens a window to set up the camera.');
     const play = h('button', { class: 'quiet', type: 'button', 'data-icon': 'wave', onclick: () => send('poke') });
+    const answer = (on, text) => h('button', { type: 'button', onclick: () => send('startup', on) }, text);
+    const ask = h('div', { class: 'note', hidden: true }, h('p', {}, 'Shall I appear by myself when you turn on the computer?'), h('div', { class: 'row' }, answer(true, 'Yes, please'), answer(false, 'No, thanks')));
     return {
-      nodes: [h('h1', {}, 'What are you ', h('mark', {}, 'studying'), ' now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play)],
-      update({ plan, camera: cam, friend }) {
+      nodes: [h('h1', {}, 'What are you ', h('mark', {}, 'studying'), ' now?'), h('div', { class: 'chips' }, subjects.box, more), add, topic, lengths.box, h('div', { class: 'row' }, start, plain), hint, h('div', { class: 'row' }, play), ask],
+      update({ plan, camera: cam, friend, askStartup }) {
+        ask.hidden = !askStartup;
         subjects.set(plan.subjects, plan.subjectId, (id) => send('pick', { subjectId: id }));
         lengths.set(plan.lengths, plan.minutes, (minutes) => { start.textContent = `Start ${minutes} min`; send('pick', { minutes }); });
         if (!plan.subjects.length && !add.dataset.seen) { add.hidden = false; add.dataset.seen = '1'; }
@@ -206,7 +209,7 @@ const PANELS = {
 };
 
 PANELS.welcome = () => {
-  const { nodes, set } = welcome({ friend: state.friend, you: state.you, befriend: (change) => send('friend', change), callMe: (you) => send('you', you), done: () => send('met') });
+  const { nodes, set } = welcome({ friend: state.friend, you: state.you, befriend: (change) => send('friend', change), callMe: (you) => send('you', you), canStart: state.startup !== null, done: (early) => { if (state.startup !== null) send('startup', early); send('met'); } });
   return { nodes, update({ friend }) { set(friend); } };
 };
 
